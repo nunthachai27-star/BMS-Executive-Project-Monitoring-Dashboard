@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<meta name="design_doc_mode" content="canvas">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Sarabun', sans-serif; background: #e6eaf0; -webkit-font-smoothing: antialiased; }
+</style>
+</helmet>
+
+<div style="min-width: 1560px; padding: 56px 48px 96px; background: #e6eaf0; display: flex; flex-direction: column; align-items: center; gap: 52px;">
+
+  <!-- Page heading -->
+  <div style="width: 1440px; display: flex; flex-direction: column; gap: 6px;">
+    <div style="font-size: 12px; letter-spacing: 2px; color: #64748b; font-weight: 600;">BMS · RESPONSIVE DESIGN MOCKUP</div>
+    <div style="font-size: 26px; font-weight: 700; color: #0f172a;">ระบบติดตามภาพรวมแผนงานผู้จัดการและโครงการสำหรับผู้บริหาร</div>
+    <div style="font-size: 15px; color: #64748b;">Executive Project Monitoring Dashboard — แสดงผล Desktop · iPad · Mobile</div>
+  </div>
+
+  <!-- ============ DESKTOP FRAME ============ -->
+  <div style="display: flex; flex-direction: column; gap: 12px;">
+    <div style="display: inline-flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; color: #475569; letter-spacing: 1px;">
+      <span style="width: 9px; height: 9px; border-radius: 50%; background: #1d4ed8;"></span>DESKTOP · 1440px — ONE PAGE DASHBOARD
+    </div>
+    <div style="width: 1440px; border-radius: 16px; overflow: hidden; box-shadow: 0 30px 70px -30px rgba(15,23,42,0.35); border: 1px solid #d3dae4;">
+      <!-- browser chrome -->
+      <div style="height: 40px; background: #f1f4f8; border-bottom: 1px solid #e2e8f0; display: flex; align-items: center; padding: 0 16px; gap: 8px;">
+        <span style="width: 11px; height: 11px; border-radius: 50%; background: #ec6a5e;"></span>
+        <span style="width: 11px; height: 11px; border-radius: 50%; background: #f4bf50;"></span>
+        <span style="width: 11px; height: 11px; border-radius: 50%; background: #61c454;"></span>
+        <div style="margin-left: 14px; height: 24px; flex: 1; max-width: 460px; background: #fff; border: 1px solid #e2e8f0; border-radius: 7px; display: flex; align-items: center; padding: 0 12px; font-size: 12px; color: #94a3b8;">dashboard.bms.co.th/executive</div>
+      </div>
+
+      <!-- dashboard body -->
+      <div style="background: #f6f8fb; padding: 26px 28px 30px;">
+
+        <!-- 7.1 Header -->
+        <div style="display: flex; justify-content: space-between; align-items: flex-end; gap: 20px; margin-bottom: 22px;">
+          <div style="display: flex; flex-direction: column; gap: 4px;">
+            <div style="font-size: 22px; font-weight: 700; color: #0f172a;">BMS Executive Project Monitoring Dashboard</div>
+            <div style="display: flex; align-items: center; gap: 14px; font-size: 14px; color: #475569;">
+              <span style="display: inline-flex; align-items: center; gap: 6px; background: #eaf0fb; color: #1d4ed8; font-weight: 600; padding: 3px 10px; border-radius: 6px;">สัปดาห์ที่ 37 / 2569</span>
+              <span>ช่วงรายงาน 6 – 10 ก.ค. 2569</span>
+              <span style="color: #94a3b8;">อัปเดตล่าสุด 10 ก.ค. 2569 09:12</span>
+            </div>
+          </div>
+          <div style="display: flex; align-items: center; gap: 10px;">
+            <div style="display: inline-flex; align-items: center; gap: 6px; background: #fff; border: 1px solid #dbe2ec; border-radius: 8px; padding: 8px 12px; font-size: 13px; color: #334155;">ฝ่าย: ทั้งหมด<span style="color:#94a3b8;">▾</span></div>
+            <div style="display: inline-flex; align-items: center; gap: 6px; background: #fff; border: 1px solid #dbe2ec; border-radius: 8px; padding: 8px 12px; font-size: 13px; color: #334155;">ผู้จัดการ: ทั้งหมด<span style="color:#94a3b8;">▾</span></div>
+            <div style="display: inline-flex; align-items: center; gap: 6px; background: #fff; border: 1px solid #dbe2ec; border-radius: 8px; padding: 8px 12px; font-size: 13px; color: #334155;">สถานะ: ทั้งหมด<span style="color:#94a3b8;">▾</span></div>
+            <div style="display: inline-flex; align-items: center; gap: 7px; background: #1d4ed8; color: #fff; border-radius: 8px; padding: 9px 16px; font-size: 13px; font-weight: 600;">⭳ Export รายงาน</div>
+          </div>
+        </div>
+
+        <!-- 7.2 KPI Summary -->
+        <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 16px;">
+          <div style="background: #fff; border: 1px solid #e6ebf2; border-radius: 14px; padding: 15px 18px; display: flex; flex-direction: column; gap: 5px; border-left: 4px solid #1d4ed8;"><span style="font-size: 13px; color: #64748b;">งานทั้งหมด</span><span style="font-size: 34px; font-weight: 700; color: #0f172a; line-height: 1;">9</span><span style="font-size: 12px; color: #94a3b8;">งานในรอบสัปดาห์นี้</span></div>
+          <div style="background: #fff; border: 1px solid #e6ebf2; border-radius: 14px; padding: 15px 18px; display: flex; flex-direction: column; gap: 5px; border-left: 4px solid #2563eb;"><span style="font-size: 13px; color: #64748b;">กำลังดำเนินการ</span><span style="font-size: 34px; font-weight: 700; color: #0f172a; line-height: 1;">7</span><span style="font-size: 12px; color: #94a3b8;">อยู่ระหว่างดำเนินงาน</span></div>
+          <div style="background: #fff; border: 1px solid #e6ebf2; border-radius: 14px; padding: 15px 18px; display: flex; flex-direction: column; gap: 5px; border-left: 4px solid #64748b;"><span style="font-size: 13px; color: #64748b;">ยังไม่ได้ทำ</span><span style="font-size: 34px; font-weight: 700; color: #0f172a; line-height: 1;">2</span><span style="font-size: 12px; color: #94a3b8;">ยังไม่เริ่มดำเนินการ</span></div>
+          <div style="background: #fff; border: 1px solid #e6ebf2; border-radius: 14px; padding: 15px 18px; display: flex; flex-direction: column; gap: 5px; border-left: 4px solid #16a34a;"><span style="font-size: 13px; color: #64748b;">เสร็จแล้ว</span><span style="font-size: 34px; font-weight: 700; color: #0f172a; line-height: 1;">0</span><span style="font-size: 12px; color: #94a3b8;">ปิดงานในรอบนี้</span></div>
+          <div style="background: #fff; border: 1px solid #e6ebf2; border-radius: 14px; padding: 15px 18px; display: flex; flex-direction: column; gap: 5px; border-left: 4px solid #ea580c;"><span style="font-size: 13px; color: #64748b;">ล่าช้า</span><span style="font-size: 34px; font-weight: 700; color: #0f172a; line-height: 1;">1</span><span style="font-size: 12px; color: #94a3b8;">เกินกำหนดที่วางไว้</span></div>
+          <div style="background: #fff; border: 1px solid #f2d6d6; border-radius: 14px; padding: 15px 18px; display: flex; flex-direction: column; gap: 5px; border-left: 4px solid #dc2626;"><span style="font-size: 13px; color: #b91c1c; font-weight: 600;">เสี่ยงสูง</span><span style="font-size: 34px; font-weight: 700; color: #b91c1c; line-height: 1;">4</span><span style="font-size: 12px; color: #ef8a8a;">ต้องเฝ้าระวังเร่งด่วน</span></div>
+          <div style="background: #fff; border: 1px solid #e6ebf2; border-radius: 14px; padding: 15px 18px; display: flex; flex-direction: column; gap: 5px; border-left: 4px solid #d97706;"><span style="font-size: 13px; color: #64748b;">ต้องตัดสินใจ</span><span style="font-size: 34px; font-weight: 700; color: #0f172a; line-height: 1;">2</span><span style="font-size: 12px; color: #94a3b8;">รอ MD / CEO ตัดสินใจ</span></div>
+          <div style="background: #fff; border: 1px solid #e6ebf2; border-radius: 14px; padding: 15px 18px; display: flex; flex-direction: column; gap: 5px; border-left: 4px solid #94a3b8;"><span style="font-size: 13px; color: #64748b;">ยังไม่ส่งรายงาน</span><span style="font-size: 34px; font-weight: 700; color: #0f172a; line-height: 1;">0</span><span style="font-size: 12px; color: #94a3b8;">ผู้จัดการทุกคนส่งครบ</span></div>
+        </div>
+
+        <!-- AI Executive Summary -->
+        <div style="background: linear-gradient(180deg,#f2f7ff,#eef3fd); border: 1px solid #d3e0f7; border-radius: 14px; padding: 18px 20px; margin-bottom: 16px; display: flex; gap: 16px;">
+          <div style="flex-shrink: 0; width: 38px; height: 38px; border-radius: 10px; background: #1d4ed8; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 700;">✦</div>
+          <div style="display: flex; flex-direction: column; gap: 5px;">
+            <div style="display: flex; align-items: center; gap: 8px;"><span style="font-size: 14px; font-weight: 700; color: #1e3a8a;">AI Executive Summary</span><span style="font-size: 11px; background: #dbe6fb; color: #1d4ed8; padding: 2px 8px; border-radius: 20px; font-weight: 600;">สรุปอัตโนมัติ</span></div>
+            <div style="font-size: 14.5px; line-height: 1.7; color: #334155; max-width: 1180px;">สัปดาห์นี้มีงานทั้งหมด <b>9 งาน</b> กำลังดำเนินการ 7 งาน และยังไม่ได้เริ่ม 2 งาน ประเด็นที่ต้อง<b style="color:#b91c1c;">เร่งรัด</b>คือ <b>Marketplace</b> และ <b>ERP Office</b> ซึ่งยังไม่ได้เริ่มดำเนินการ ส่วนงาน <b>API บริจาคดวงตา</b> ยังมีความเสี่ยงด้านการเชื่อมต่อและการ Sync ข้อมูลไปยังโรงพยาบาลราชวิถี — งานฝั่ง Smart Innovation อยู่ในสถานะปกติ ควรติดตามต่อเนื่องด้านยอดขาย KIOSK และ Telemedicine</div>
+          </div>
+        </div>
+
+        <!-- 7.3 Overall Status charts -->
+        <div style="display: grid; grid-template-columns: 1fr 1.15fr 0.95fr; gap: 14px; margin-bottom: 16px;">
+          <!-- Donut -->
+          <div style="background: #fff; border: 1px solid #e6ebf2; border-radius: 14px; padding: 18px 20px;">
+            <div style="font-size: 15px; font-weight: 700; color: #0f172a; margin-bottom: 10px;">สถานะงานรวม</div>
+            <div style="display: flex; align-items: center; gap: 18px;">
+              <div style="position: relative; width: 150px; height: 150px; flex-shrink: 0;">
+                <canvas id="statusDonut"></canvas>
+                <div style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none;"><span style="font-size: 30px; font-weight: 700; color: #0f172a; line-height: 1;">9</span><span style="font-size: 11px; color: #94a3b8;">งานทั้งหมด</span></div>
+              </div>
+              <div style="display: flex; flex-direction: column; gap: 9px; font-size: 13px;">
+                <div style="display: flex; align-items: center; gap: 8px;"><span style="width:10px;height:10px;border-radius:2px;background:#2563eb;"></span><span style="color:#475569;">ตามแผน</span><b style="margin-left:auto;color:#0f172a;">6</b></div>
+                <div style="display: flex; align-items: center; gap: 8px;"><span style="width:10px;height:10px;border-radius:2px;background:#dc2626;"></span><span style="color:#475569;">ล่าช้า</span><b style="margin-left:auto;color:#0f172a;">1</b></div>
+                <div style="display: flex; align-items: center; gap: 8px;"><span style="width:10px;height:10px;border-radius:2px;background:#cbd5e1;"></span><span style="color:#475569;">ยังไม่ได้ทำ</span><b style="margin-left:auto;color:#0f172a;">2</b></div>
+              </div>
+            </div>
+          </div>
+          <!-- Bar -->
+          <div style="background: #fff; border: 1px solid #e6ebf2; border-radius: 14px; padding: 18px 20px;">
+            <div style="font-size: 15px; font-weight: 700; color: #0f172a; margin-bottom: 10px;">จำนวนงานแยกตามฝ่าย</div>
+            <div style="height: 150px;"><canvas id="deptBar"></canvas></div>
+          </div>
+          <!-- Risk level summary -->
+          <div style="background: #fff; border: 1px solid #e6ebf2; border-radius: 14px; padding: 18px 20px;">
+            <div style="font-size: 15px; font-weight: 700; color: #0f172a; margin-bottom: 14px;">ระดับความเสี่ยง</div>
+            <div style="display: flex; flex-direction: column; gap: 13px;">
+              <div><div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:5px;"><span style="color:#475569;">Critical · Escalate</span><b style="color:#b91c1c;">1</b></div><div style="height:7px;background:#f1f5f9;border-radius:4px;overflow:hidden;"><div style="width:14%;height:100%;background:#dc2626;"></div></div></div>
+              <div><div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:5px;"><span style="color:#475569;">High · เร่งจัดการ</span><b style="color:#ea580c;">3</b></div><div style="height:7px;background:#f1f5f9;border-radius:4px;overflow:hidden;"><div style="width:43%;height:100%;background:#ea580c;"></div></div></div>
+              <div><div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:5px;"><span style="color:#475569;">Medium · ต้องติดตาม</span><b style="color:#ca8a04;">3</b></div><div style="height:7px;background:#f1f5f9;border-radius:4px;overflow:hidden;"><div style="width:43%;height:100%;background:#eab308;"></div></div></div>
+              <div><div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:5px;"><span style="color:#475569;">Low · ปกติ</span><b style="color:#16a34a;">2</b></div><div style="height:7px;background:#f1f5f9;border-radius:4px;overflow:hidden;"><div style="width:29%;height:100%;background:#16a34a;"></div></div></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 7.4 Risk / Escalation table -->
+        <div style="background: #fff; border: 1px solid #e6ebf2; border-radius: 14px; overflow: hidden; margin-bottom: 16px;">
+          <div style="padding: 16px 20px; display: flex; align-items: center; gap: 10px; border-bottom: 1px solid #f0f3f8;">
+            <span style="width: 8px; height: 8px; border-radius: 50%; background: #dc2626;"></span>
+            <span style="font-size: 15px; font-weight: 700; color: #0f172a;">งานที่ต้องเร่งรัด / ต้อง Escalate ถึง MD · CEO</span>
+            <span style="font-size: 12px; color: #94a3b8; margin-left: auto;">4 รายการ</span>
+          </div>
+          <table style="width: 100%; border-collapse: collapse; font-size: 13.5px;">
+            <thead>
+              <tr style="background: #f8fafc; color: #64748b; text-align: left;">
+                <th style="padding: 11px 20px; font-weight: 600;">งาน</th>
+                <th style="padding: 11px 12px; font-weight: 600;">ฝ่าย</th>
+                <th style="padding: 11px 12px; font-weight: 600;">ผู้รับผิดชอบ</th>
+                <th style="padding: 11px 12px; font-weight: 600;">สถานะ</th>
+                <th style="padding: 11px 12px; font-weight: 600;">Risk</th>
+                <th style="padding: 11px 12px; font-weight: 600;">ผลกระทบ</th>
+                <th style="padding: 11px 20px; font-weight: 600;">สิ่งที่ต้องทำ</th>
+              </tr>
+            </thead>
+            <tbody style="color: #334155;">
+              <tr style="border-top: 1px solid #f0f3f8;">
+                <td style="padding: 13px 20px; font-weight: 600; color: #0f172a;">Marketplace</td>
+                <td style="padding: 13px 12px;">BMS Development</td>
+                <td style="padding: 13px 12px;">ผู้จัดการโครงการ</td>
+                <td style="padding: 13px 12px;"><span style="background:#f1f5f9;color:#475569;padding:3px 9px;border-radius:20px;font-size:12px;white-space:nowrap;">ยังไม่ได้ทำ</span></td>
+                <td style="padding: 13px 12px;"><span style="background:#fdecec;color:#dc2626;padding:3px 9px;border-radius:20px;font-size:12px;font-weight:600;">สูง</span></td>
+                <td style="padding: 13px 12px; color:#64748b;">กระทบแผนพัฒนา Marketplace</td>
+                <td style="padding: 13px 20px;">กำหนด Owner และวันเริ่มงาน</td>
+              </tr>
+              <tr style="border-top: 1px solid #f0f3f8;">
+                <td style="padding: 13px 20px; font-weight: 600; color: #0f172a;">ERP Office</td>
+                <td style="padding: 13px 12px;">BMS Development</td>
+                <td style="padding: 13px 12px;">ผู้จัดการโครงการ</td>
+                <td style="padding: 13px 12px;"><span style="background:#f1f5f9;color:#475569;padding:3px 9px;border-radius:20px;font-size:12px;white-space:nowrap;">ยังไม่ได้ทำ</span></td>
+                <td style="padding: 13px 12px;"><span style="background:#fdecec;color:#dc2626;padding:3px 9px;border-radius:20px;font-size:12px;font-weight:600;">สูง</span></td>
+                <td style="padding: 13px 12px; color:#64748b;">กระทบงานภายในองค์กร</td>
+                <td style="padding: 13px 20px;">ขอแผนเริ่มดำเนินการ</td>
+              </tr>
+              <tr style="border-top: 1px solid #f0f3f8;">
+                <td style="padding: 13px 20px; font-weight: 600; color: #0f172a;">API บริจาคดวงตา</td>
+                <td style="padding: 13px 12px;">BMS Development</td>
+                <td style="padding: 13px 12px;">ทีมพัฒนา</td>
+                <td style="padding: 13px 12px;"><span style="background:#eaf0fb;color:#2563eb;padding:3px 9px;border-radius:20px;font-size:12px;white-space:nowrap;">กำลังดำเนินการ</span></td>
+                <td style="padding: 13px 12px;"><span style="background:#fdecec;color:#dc2626;padding:3px 9px;border-radius:20px;font-size:12px;font-weight:600;">สูง</span></td>
+                <td style="padding: 13px 12px; color:#64748b;">กระทบการเชื่อมต่อ รพ.ราชวิถี</td>
+                <td style="padding: 13px 20px;">ติดตาม API และการ Sync ข้อมูล</td>
+              </tr>
+              <tr style="border-top: 1px solid #f0f3f8;">
+                <td style="padding: 13px 20px; font-weight: 600; color: #0f172a;">ระบบหลังปรับ Server</td>
+                <td style="padding: 13px 12px;">Infra / Support</td>
+                <td style="padding: 13px 12px;">ทีม Support</td>
+                <td style="padding: 13px 12px;"><span style="background:#eaf0fb;color:#2563eb;padding:3px 9px;border-radius:20px;font-size:12px;white-space:nowrap;">กำลังดำเนินการ</span></td>
+                <td style="padding: 13px 12px;"><span style="background:#fef6e7;color:#ca8a04;padding:3px 9px;border-radius:20px;font-size:12px;font-weight:600;">กลาง</span></td>
+                <td style="padding: 13px 12px; color:#64748b;">กระทบเสถียรภาพระบบหลัก</td>
+                <td style="padding: 13px 20px;">Monitor การใช้งานต่อเนื่อง</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- 7.5 + 7.6 Department & Manager -->
+        <div style="display: grid; grid-template-columns: 1fr 1.25fr; gap: 14px;">
+          <!-- Department -->
+          <div style="background: #fff; border: 1px solid #e6ebf2; border-radius: 14px; overflow: hidden;">
+            <div style="padding: 15px 20px; border-bottom: 1px solid #f0f3f8; font-size: 15px; font-weight: 700; color: #0f172a;">สถานะรายฝ่าย</div>
+            <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
+              <thead><tr style="background:#f8fafc;color:#64748b;text-align:left;"><th style="padding:10px 20px;font-weight:600;">ฝ่าย</th><th style="padding:10px 8px;font-weight:600;text-align:center;">ทั้งหมด</th><th style="padding:10px 8px;font-weight:600;text-align:center;">ดำเนิน</th><th style="padding:10px 8px;font-weight:600;text-align:center;">ยังไม่ทำ</th><th style="padding:10px 8px;font-weight:600;text-align:center;">เสี่ยงสูง</th><th style="padding:10px 20px;font-weight:600;">สถานะรวม</th></tr></thead>
+              <tbody style="color:#334155;">
+                <tr style="border-top:1px solid #f0f3f8;"><td style="padding:12px 20px;font-weight:600;color:#0f172a;">Health Flow</td><td style="padding:12px 8px;text-align:center;">3</td><td style="padding:12px 8px;text-align:center;">3</td><td style="padding:12px 8px;text-align:center;">0</td><td style="padding:12px 8px;text-align:center;color:#dc2626;font-weight:600;">1</td><td style="padding:12px 20px;"><span style="background:#fef6e7;color:#ca8a04;padding:3px 10px;border-radius:20px;font-size:12px;font-weight:600;">ต้องติดตาม</span></td></tr>
+                <tr style="border-top:1px solid #f0f3f8;"><td style="padding:12px 20px;font-weight:600;color:#0f172a;">BMS Development</td><td style="padding:12px 8px;text-align:center;">3</td><td style="padding:12px 8px;text-align:center;">1</td><td style="padding:12px 8px;text-align:center;color:#ea580c;font-weight:600;">2</td><td style="padding:12px 8px;text-align:center;color:#dc2626;font-weight:600;">3</td><td style="padding:12px 20px;"><span style="background:#fdecec;color:#dc2626;padding:3px 10px;border-radius:20px;font-size:12px;font-weight:600;">ต้องเร่งรัด</span></td></tr>
+                <tr style="border-top:1px solid #f0f3f8;"><td style="padding:12px 20px;font-weight:600;color:#0f172a;">Smart Innovation</td><td style="padding:12px 8px;text-align:center;">2</td><td style="padding:12px 8px;text-align:center;">2</td><td style="padding:12px 8px;text-align:center;">0</td><td style="padding:12px 8px;text-align:center;">0</td><td style="padding:12px 20px;"><span style="background:#e8f6ec;color:#16a34a;padding:3px 10px;border-radius:20px;font-size:12px;font-weight:600;">ปกติ</span></td></tr>
+                <tr style="border-top:1px solid #f0f3f8;"><td style="padding:12px 20px;font-weight:600;color:#0f172a;">งานอื่น ๆ</td><td style="padding:12px 8px;text-align:center;">1</td><td style="padding:12px 8px;text-align:center;">1</td><td style="padding:12px 8px;text-align:center;">0</td><td style="padding:12px 8px;text-align:center;">0</td><td style="padding:12px 20px;"><span style="background:#fef1e7;color:#ea580c;padding:3px 10px;border-radius:20px;font-size:12px;font-weight:600;">เฝ้าระวัง</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <!-- Manager -->
+          <div style="background: #fff; border: 1px solid #e6ebf2; border-radius: 14px; overflow: hidden;">
+            <div style="padding: 15px 20px; border-bottom: 1px solid #f0f3f8; font-size: 15px; font-weight: 700; color: #0f172a;">สถานะรายผู้จัดการ</div>
+            <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
+              <thead><tr style="background:#f8fafc;color:#64748b;text-align:left;"><th style="padding:10px 20px;font-weight:600;">ผู้จัดการ</th><th style="padding:10px 8px;font-weight:600;">ฝ่าย</th><th style="padding:10px 8px;font-weight:600;text-align:center;">งาน</th><th style="padding:10px 8px;font-weight:600;text-align:center;">เสี่ยง</th><th style="padding:10px 8px;font-weight:600;text-align:center;">รายงาน</th><th style="padding:10px 20px;font-weight:600;">คะแนนรวม</th></tr></thead>
+              <tbody style="color:#334155;">
+                <tr style="border-top:1px solid #f0f3f8;"><td style="padding:12px 20px;font-weight:600;color:#0f172a;">นาย ก.</td><td style="padding:12px 8px;color:#64748b;">BMS Development</td><td style="padding:12px 8px;text-align:center;">3</td><td style="padding:12px 8px;text-align:center;color:#dc2626;font-weight:600;">3</td><td style="padding:12px 8px;text-align:center;"><span style="color:#16a34a;">✓</span></td><td style="padding:12px 20px;"><div style="display:flex;align-items:center;gap:8px;"><div style="flex:1;height:6px;background:#f1f5f9;border-radius:4px;overflow:hidden;"><div style="width:65%;height:100%;background:#ea580c;"></div></div><b style="color:#ea580c;width:44px;text-align:right;">65</b></div></td></tr>
+                <tr style="border-top:1px solid #f0f3f8;"><td style="padding:12px 20px;font-weight:600;color:#0f172a;">นาง ข.</td><td style="padding:12px 8px;color:#64748b;">Health Flow</td><td style="padding:12px 8px;text-align:center;">3</td><td style="padding:12px 8px;text-align:center;color:#ea580c;font-weight:600;">1</td><td style="padding:12px 8px;text-align:center;"><span style="color:#16a34a;">✓</span></td><td style="padding:12px 20px;"><div style="display:flex;align-items:center;gap:8px;"><div style="flex:1;height:6px;background:#f1f5f9;border-radius:4px;overflow:hidden;"><div style="width:82%;height:100%;background:#16a34a;"></div></div><b style="color:#16a34a;width:44px;text-align:right;">82</b></div></td></tr>
+                <tr style="border-top:1px solid #f0f3f8;"><td style="padding:12px 20px;font-weight:600;color:#0f172a;">นาย ค.</td><td style="padding:12px 8px;color:#64748b;">Smart Innovation</td><td style="padding:12px 8px;text-align:center;">2</td><td style="padding:12px 8px;text-align:center;">0</td><td style="padding:12px 8px;text-align:center;"><span style="color:#16a34a;">✓</span></td><td style="padding:12px 20px;"><div style="display:flex;align-items:center;gap:8px;"><div style="flex:1;height:6px;background:#f1f5f9;border-radius:4px;overflow:hidden;"><div style="width:90%;height:100%;background:#16a34a;"></div></div><b style="color:#16a34a;width:44px;text-align:right;">90</b></div></td></tr>
+                <tr style="border-top:1px solid #f0f3f8;"><td style="padding:12px 20px;font-weight:600;color:#0f172a;">นาย ง.</td><td style="padding:12px 8px;color:#64748b;">Infra / Support</td><td style="padding:12px 8px;text-align:center;">1</td><td style="padding:12px 8px;text-align:center;">0</td><td style="padding:12px 8px;text-align:center;"><span style="color:#16a34a;">✓</span></td><td style="padding:12px 20px;"><div style="display:flex;align-items:center;gap:8px;"><div style="flex:1;height:6px;background:#f1f5f9;border-radius:4px;overflow:hidden;"><div style="width:74%;height:100%;background:#ca8a04;"></div></div><b style="color:#ca8a04;width:44px;text-align:right;">74</b></div></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ iPad + Mobile ROW ============ -->
+  <div style="display: flex; align-items: flex-start; gap: 56px; flex-wrap: wrap; justify-content: center;">
+
+    <!-- iPad frame -->
+    <div style="display: flex; flex-direction: column; gap: 12px;">
+      <div style="display: inline-flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; color: #475569; letter-spacing: 1px;"><span style="width: 9px; height: 9px; border-radius: 50%; background: #1d4ed8;"></span>iPad · 820px — 2 COLUMN</div>
+      <div style="width: 820px; background: #1c2530; border-radius: 34px; padding: 16px; box-shadow: 0 30px 70px -30px rgba(15,23,42,0.4);">
+        <div style="background: #f6f8fb; border-radius: 22px; overflow: hidden; height: 1040px; overflow-y: auto;">
+          <!-- header -->
+          <div style="background: #fff; border-bottom: 1px solid #eaeef4; padding: 18px 22px; display: flex; justify-content: space-between; align-items: center;">
+            <div><div style="font-size: 18px; font-weight: 700; color: #0f172a;">BMS Executive Monitor</div><div style="font-size: 13px; color: #64748b;">สัปดาห์ที่ 37 / 2569 · 6–10 ก.ค. 2569</div></div>
+            <div style="display:inline-flex;align-items:center;gap:6px;background:#1d4ed8;color:#fff;border-radius:8px;padding:8px 14px;font-size:13px;font-weight:600;">⭳ Export</div>
+          </div>
+          <div style="padding: 20px 22px; display: flex; flex-direction: column; gap: 16px;">
+            <!-- KPI 2x2 -->
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+              <div style="background:#fff;border:1px solid #e6ebf2;border-radius:14px;padding:16px;border-left:4px solid #1d4ed8;"><div style="font-size:13px;color:#64748b;">งานทั้งหมด</div><div style="font-size:32px;font-weight:700;color:#0f172a;">9</div></div>
+              <div style="background:#fff;border:1px solid #f2d6d6;border-radius:14px;padding:16px;border-left:4px solid #dc2626;"><div style="font-size:13px;color:#b91c1c;font-weight:600;">เสี่ยงสูง</div><div style="font-size:32px;font-weight:700;color:#b91c1c;">4</div></div>
+              <div style="background:#fff;border:1px solid #e6ebf2;border-radius:14px;padding:16px;border-left:4px solid #2563eb;"><div style="font-size:13px;color:#64748b;">กำลังดำเนินการ</div><div style="font-size:32px;font-weight:700;color:#0f172a;">7</div></div>
+              <div style="background:#fff;border:1px solid #e6ebf2;border-radius:14px;padding:16px;border-left:4px solid #64748b;"><div style="font-size:13px;color:#64748b;">ยังไม่ได้ทำ</div><div style="font-size:32px;font-weight:700;color:#0f172a;">2</div></div>
+            </div>
+            <!-- AI summary compact -->
+            <div style="background: linear-gradient(180deg,#f2f7ff,#eef3fd); border: 1px solid #d3e0f7; border-radius: 14px; padding: 15px 16px;">
+              <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;"><span style="font-size:13px;font-weight:700;color:#1e3a8a;">✦ AI Executive Summary</span></div>
+              <div style="font-size:13.5px;line-height:1.65;color:#334155;">ต้องเร่งรัด <b>Marketplace</b> และ <b>ERP Office</b> ที่ยังไม่เริ่ม · <b>API บริจาคดวงตา</b> เสี่ยงด้านการ Sync ข้อมูล · Smart Innovation อยู่ในเกณฑ์ปกติ</div>
+            </div>
+            <!-- donut -->
+            <div style="background:#fff;border:1px solid #e6ebf2;border-radius:14px;padding:18px;">
+              <div style="font-size:15px;font-weight:700;color:#0f172a;margin-bottom:10px;">สถานะงานรวม</div>
+              <div style="display:flex;align-items:center;gap:20px;">
+                <div style="position:relative;width:140px;height:140px;flex-shrink:0;"><canvas id="ipadDonut"></canvas><div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;"><span style="font-size:28px;font-weight:700;color:#0f172a;line-height:1;">9</span><span style="font-size:11px;color:#94a3b8;">งาน</span></div></div>
+                <div style="display:flex;flex-direction:column;gap:9px;font-size:13px;flex:1;">
+                  <div style="display:flex;align-items:center;gap:8px;"><span style="width:10px;height:10px;border-radius:2px;background:#2563eb;"></span><span style="color:#475569;">ตามแผน</span><b style="margin-left:auto;">6</b></div>
+                  <div style="display:flex;align-items:center;gap:8px;"><span style="width:10px;height:10px;border-radius:2px;background:#dc2626;"></span><span style="color:#475569;">ล่าช้า</span><b style="margin-left:auto;">1</b></div>
+                  <div style="display:flex;align-items:center;gap:8px;"><span style="width:10px;height:10px;border-radius:2px;background:#cbd5e1;"></span><span style="color:#475569;">ยังไม่ได้ทำ</span><b style="margin-left:auto;">2</b></div>
+                </div>
+              </div>
+            </div>
+            <!-- Risk cards -->
+            <div><div style="font-size:15px;font-weight:700;color:#0f172a;margin-bottom:10px;display:flex;align-items:center;gap:8px;"><span style="width:8px;height:8px;border-radius:50%;background:#dc2626;"></span>งานที่ต้องเร่งด่วน</div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+                <div style="background:#fff;border:1px solid #f2d6d6;border-top:3px solid #dc2626;border-radius:12px;padding:14px;"><div style="font-weight:700;color:#0f172a;font-size:14px;margin-bottom:6px;">Marketplace</div><div style="font-size:12.5px;color:#64748b;line-height:1.7;">ฝ่าย: BMS Development<br>สถานะ: ยังไม่ได้ทำ · Risk <b style="color:#dc2626;">สูง</b><br><b style="color:#334155;">Next:</b> กำหนด Owner และวันเริ่มงาน</div></div>
+                <div style="background:#fff;border:1px solid #f2d6d6;border-top:3px solid #dc2626;border-radius:12px;padding:14px;"><div style="font-weight:700;color:#0f172a;font-size:14px;margin-bottom:6px;">API บริจาคดวงตา</div><div style="font-size:12.5px;color:#64748b;line-height:1.7;">ฝ่าย: BMS Development<br>สถานะ: กำลังดำเนินการ · Risk <b style="color:#dc2626;">สูง</b><br><b style="color:#334155;">Next:</b> ติดตาม API และการ Sync</div></div>
+              </div>
+            </div>
+            <!-- Dept cards -->
+            <div><div style="font-size:15px;font-weight:700;color:#0f172a;margin-bottom:10px;">สถานะรายฝ่าย</div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+                <div style="background:#fff;border:1px solid #e6ebf2;border-radius:12px;padding:14px;"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;"><b style="color:#0f172a;font-size:14px;">Health Flow</b><span style="background:#fef6e7;color:#ca8a04;padding:2px 8px;border-radius:20px;font-size:11px;font-weight:600;">ต้องติดตาม</span></div><div style="font-size:12.5px;color:#64748b;">ทั้งหมด 3 · ดำเนินการ 3 · เสี่ยงสูง 1</div></div>
+                <div style="background:#fff;border:1px solid #e6ebf2;border-radius:12px;padding:14px;"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;"><b style="color:#0f172a;font-size:14px;">BMS Development</b><span style="background:#fdecec;color:#dc2626;padding:2px 8px;border-radius:20px;font-size:11px;font-weight:600;">ต้องเร่งรัด</span></div><div style="font-size:12.5px;color:#64748b;">ทั้งหมด 3 · ยังไม่ทำ 2 · เสี่ยงสูง 3</div></div>
+                <div style="background:#fff;border:1px solid #e6ebf2;border-radius:12px;padding:14px;"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;"><b style="color:#0f172a;font-size:14px;">Smart Innovation</b><span style="background:#e8f6ec;color:#16a34a;padding:2px 8px;border-radius:20px;font-size:11px;font-weight:600;">ปกติ</span></div><div style="font-size:12.5px;color:#64748b;">ทั้งหมด 2 · ดำเนินการ 2 · เสี่ยงสูง 0</div></div>
+                <div style="background:#fff;border:1px solid #e6ebf2;border-radius:12px;padding:14px;"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;"><b style="color:#0f172a;font-size:14px;">งานอื่น ๆ</b><span style="background:#fef1e7;color:#ea580c;padding:2px 8px;border-radius:20px;font-size:11px;font-weight:600;">เฝ้าระวัง</span></div><div style="font-size:12.5px;color:#64748b;">ทั้งหมด 1 · ดำเนินการ 1 · เสี่ยงสูง 0</div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Mobile frame -->
+    <div style="display: flex; flex-direction: column; gap: 12px;">
+      <div style="display: inline-flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; color: #475569; letter-spacing: 1px;"><span style="width: 9px; height: 9px; border-radius: 50%; background: #1d4ed8;"></span>MOBILE · 390px — ALERT VIEW</div>
+      <div style="width: 390px; background: #1c2530; border-radius: 46px; padding: 12px; box-shadow: 0 30px 70px -30px rgba(15,23,42,0.4);">
+        <div style="background: #f6f8fb; border-radius: 36px; overflow: hidden; height: 830px; overflow-y: auto; position: relative;">
+          <!-- notch -->
+          <div style="position: sticky; top: 0; z-index: 5;">
+            <div style="background:#fff;height:34px;display:flex;align-items:center;justify-content:center;position:relative;"><div style="width:120px;height:24px;background:#1c2530;border-radius:0 0 16px 16px;"></div></div>
+          </div>
+          <div style="padding: 8px 16px 24px; display: flex; flex-direction: column; gap: 14px;">
+            <!-- header -->
+            <div><div style="font-size:18px;font-weight:700;color:#0f172a;">BMS Executive Monitor</div><div style="font-size:12.5px;color:#64748b;">สัปดาห์ที่ 37 / 2569 · 6–10 ก.ค. 2569</div></div>
+            <!-- KPI 2x2 -->
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+              <div style="background:#fff;border:1px solid #e6ebf2;border-radius:12px;padding:12px 14px;border-left:4px solid #1d4ed8;"><div style="font-size:12px;color:#64748b;">งานทั้งหมด</div><div style="font-size:26px;font-weight:700;color:#0f172a;">9</div></div>
+              <div style="background:#fff;border:1px solid #f2d6d6;border-radius:12px;padding:12px 14px;border-left:4px solid #dc2626;"><div style="font-size:12px;color:#b91c1c;font-weight:600;">เสี่ยงสูง</div><div style="font-size:26px;font-weight:700;color:#b91c1c;">4</div></div>
+              <div style="background:#fff;border:1px solid #e6ebf2;border-radius:12px;padding:12px 14px;border-left:4px solid #64748b;"><div style="font-size:12px;color:#64748b;">ยังไม่ได้ทำ</div><div style="font-size:26px;font-weight:700;color:#0f172a;">2</div></div>
+              <div style="background:#fff;border:1px solid #e6ebf2;border-radius:12px;padding:12px 14px;border-left:4px solid #d97706;"><div style="font-size:12px;color:#64748b;">ต้องตัดสินใจ</div><div style="font-size:26px;font-weight:700;color:#0f172a;">2</div></div>
+            </div>
+            <!-- AI summary -->
+            <div style="background:linear-gradient(180deg,#f2f7ff,#eef3fd);border:1px solid #d3e0f7;border-radius:12px;padding:13px 14px;">
+              <div style="font-size:12.5px;font-weight:700;color:#1e3a8a;margin-bottom:5px;">✦ AI Executive Summary</div>
+              <div style="font-size:13px;line-height:1.6;color:#334155;">เร่งรัด <b>Marketplace</b> · <b>ERP Office</b> ที่ยังไม่เริ่ม และติดตาม <b>API บริจาคดวงตา</b> ด้านการ Sync ข้อมูล</div>
+            </div>
+            <!-- Critical alert grouping -->
+            <div>
+              <div style="display:flex;align-items:center;gap:7px;margin-bottom:8px;"><span style="width:8px;height:8px;border-radius:50%;background:#dc2626;"></span><span style="font-size:14px;font-weight:700;color:#0f172a;">งานที่ต้องเร่งด่วน</span></div>
+              <div style="display:flex;flex-direction:column;gap:6px;">
+                <div style="background:#fff;border:1px solid #f2d6d6;border-radius:10px;padding:11px 13px;display:flex;justify-content:space-between;align-items:center;"><span style="font-size:13.5px;font-weight:600;color:#0f172a;">Marketplace</span><span style="font-size:11px;color:#94a3b8;">ยังไม่ได้ทำ ›</span></div>
+                <div style="background:#fff;border:1px solid #f2d6d6;border-radius:10px;padding:11px 13px;display:flex;justify-content:space-between;align-items:center;"><span style="font-size:13.5px;font-weight:600;color:#0f172a;">ERP Office</span><span style="font-size:11px;color:#94a3b8;">ยังไม่ได้ทำ ›</span></div>
+                <div style="background:#fff;border:1px solid #f2d6d6;border-radius:10px;padding:11px 13px;display:flex;justify-content:space-between;align-items:center;"><span style="font-size:13.5px;font-weight:600;color:#0f172a;">API บริจาคดวงตา</span><span style="font-size:11px;color:#94a3b8;">ดำเนินการ ›</span></div>
+              </div>
+            </div>
+            <!-- Featured work card -->
+            <div style="background:#fff;border:1px solid #e6ebf2;border-top:3px solid #dc2626;border-radius:14px;padding:15px;">
+              <div style="display:flex;align-items:center;gap:7px;margin-bottom:10px;"><span style="width:8px;height:8px;border-radius:50%;background:#dc2626;"></span><b style="font-size:15px;color:#0f172a;">Marketplace</b></div>
+              <div style="font-size:13px;color:#475569;line-height:1.9;">
+                <div>ฝ่าย: <b style="color:#334155;">BMS Development</b></div>
+                <div>ผู้รับผิดชอบ: ผู้จัดการโครงการ</div>
+                <div>สถานะ: ยังไม่ได้ทำ · Risk <b style="color:#dc2626;">สูง</b></div>
+              </div>
+              <div style="margin-top:10px;padding-top:10px;border-top:1px solid #f0f3f8;font-size:13px;line-height:1.6;color:#475569;">
+                <div style="margin-bottom:6px;"><b style="color:#334155;">ผลกระทบ:</b> กระทบแผนพัฒนาระบบ Marketplace ของบริษัท</div>
+                <div style="margin-bottom:6px;"><b style="color:#334155;">Next Action:</b> กำหนด Owner และวันเริ่มดำเนินการ</div>
+                <div style="background:#fef6e7;border-radius:8px;padding:8px 10px;color:#92600a;"><b>ต้องการผู้บริหารช่วย:</b> เร่งรัดการกำหนดแผนงาน</div>
+              </div>
+              <div style="margin-top:12px;background:#1d4ed8;color:#fff;border-radius:9px;padding:11px;text-align:center;font-size:13px;font-weight:600;">ดูรายละเอียดงาน</div>
+            </div>
+            <!-- Manager card -->
+            <div style="background:#fff;border:1px solid #e6ebf2;border-radius:14px;padding:15px;">
+              <div style="font-size:14px;font-weight:700;color:#0f172a;margin-bottom:8px;">ผู้จัดการ: นาย ก.</div>
+              <div style="font-size:13px;color:#475569;line-height:1.9;">ฝ่าย: BMS Development<br>งานทั้งหมด 3 · เสี่ยง 3 · ยังไม่ได้ทำ 2 · รายงานครบ ✓</div>
+              <div style="margin-top:10px;display:flex;align-items:center;gap:10px;"><span style="font-size:13px;color:#64748b;">คะแนนรวม</span><div style="flex:1;height:7px;background:#f1f5f9;border-radius:4px;overflow:hidden;"><div style="width:65%;height:100%;background:#ea580c;"></div></div><b style="color:#ea580c;">65/100</b></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script>
+class Component extends DCLogic {
+  componentDidMount() { this._waitChart(); }
+
+  _waitChart() {
+    if (!window.Chart) { setTimeout(() => this._waitChart(), 60); return; }
+    this._draw();
+  }
+
+  _draw() {
+    if (this._drawn) return;
+    const C = window.Chart;
+    C.defaults.font.family = "'Sarabun', sans-serif";
+    C.defaults.font.size = 12;
+
+    const donut = (id) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      new C(el, {
+        type: 'doughnut',
+        data: {
+          labels: ['ตามแผน', 'ล่าช้า', 'ยังไม่ได้ทำ'],
+          datasets: [{ data: [6, 1, 2], backgroundColor: ['#2563eb', '#dc2626', '#cbd5e1'], borderWidth: 0, hoverOffset: 4 }]
+        },
+        options: {
+          cutout: '72%', responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { display: false } }
+        }
+      });
+    };
+    donut('statusDonut');
+    donut('ipadDonut');
+
+    const bar = document.getElementById('deptBar');
+    if (bar) {
+      new C(bar, {
+        type: 'bar',
+        data: {
+          labels: ['Health Flow', 'BMS Development', 'Smart Innovation', 'งานอื่น ๆ'],
+          datasets: [{ data: [3, 3, 2, 1], backgroundColor: '#2563eb', borderRadius: 6, barThickness: 20 }]
+        },
+        options: {
+          indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { beginAtZero: true, ticks: { stepSize: 1, precision: 0, color: '#94a3b8' }, grid: { color: '#eef2f7' } },
+            y: { ticks: { color: '#475569' }, grid: { display: false } }
+          }
+        }
+      });
+    }
+    this._drawn = true;
+  }
+}
+</script>
+</body>
+</html>
