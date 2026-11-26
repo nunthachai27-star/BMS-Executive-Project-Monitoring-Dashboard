@@ -201,4 +201,22 @@ describe("submitReport", () => {
     await submitReport(example.replace(/^title: .*$/m, "title: Latest"), hf, { dryRun: false, now: NOW });
     expect((await prisma.work.findUniqueOrThrow({ where: { workId: "HF-ATLAS-RAM" } })).title).toBe("Latest");
   });
+
+  it("WORK_INACTIVE also enforced inside the transaction (deactivated between pre-check and txn)", async () => {
+    await submitReport(example, hf, { dryRun: false, now: NOW });
+    // The pre-check (outside the txn) has passed by the time $transaction is called: deactivate then.
+    const origTx = prisma.$transaction.bind(prisma) as (...a: unknown[]) => Promise<unknown>;
+    const spy = vi.spyOn(prisma, "$transaction").mockImplementation((async (...args: unknown[]) => {
+      await prisma.work.update({ where: { workId: "HF-ATLAS-RAM" }, data: { active: false } });
+      return origTx(...args);
+    }) as never);
+    try {
+      const r = await submitReport(example, hf, { dryRun: false, now: NOW });
+      expect(r.accepted).toBe(false);
+      expect(r.errors.map((e) => e.code)).toContain("WORK_INACTIVE");
+      expect(await prisma.report.count()).toBe(1);
+    } finally {
+      spy.mockRestore();
+    }
+  });
 });

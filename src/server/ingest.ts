@@ -67,7 +67,7 @@ async function writeReport(
   departmentId: number,
   week: string,
   warnings: Diagnostic[],
-): Promise<{ id: number; version: number } | "FORBIDDEN"> {
+): Promise<{ id: number; version: number } | "FORBIDDEN" | "WORK_INACTIVE"> {
   const { meta } = report;
   const openIssues = report.issues.filter((i) => i.status !== "RESOLVED");
   const maxImpact = maxOpenImpact(report.issues);
@@ -80,6 +80,8 @@ async function writeReport(
           // Re-check permission against what is actually stored now (the pre-check ran outside this txn).
           const current = await tx.work.findUnique({ where: { workId: meta.workId } });
           if (!canSubmit(user, current, departmentId)) return "FORBIDDEN" as const;
+          // ...and the work may have been deactivated since the pre-check.
+          if (current && !current.active && user.role !== "ADMIN") return "WORK_INACTIVE" as const;
           // A late report for an earlier week must not overwrite newer Work metadata.
           const newest = current
             ? await tx.report.aggregate({ where: { workRef: current.id }, _max: { weekKey: true } })
@@ -224,6 +226,8 @@ export async function submitReport(
 
   // Permission (spec 5.2.0)
   const existing = await prisma.work.findUnique({ where: { workId: meta.workId } });
+  const inactive = (): SubmitResult =>
+    fail([{ line: null, code: "WORK_INACTIVE", message: `งาน ${meta.workId} ถูกปิดใช้งาน ติดต่อ ADMIN` }], week);
   const forbidden = (isExisting: boolean): SubmitResult => {
     const message = isExisting
       ? `คุณไม่มีสิทธิ์ส่งรายงานของงาน ${meta.workId} — ผู้ที่ส่งได้คือผู้จัดการที่สร้างงานนี้ ผู้จัดการ (MANAGER) ของหน่วยงานเดียวกับงาน หรือผู้ดูแลระบบ (ADMIN) โปรดติดต่อผู้เหล่านี้`
@@ -232,10 +236,7 @@ export async function submitReport(
   };
   if (!canSubmit(user, existing, dept.id)) return forbidden(existing !== null);
   if (existing && !existing.active && user.role !== "ADMIN") {
-    return fail(
-      [{ line: null, code: "WORK_INACTIVE", message: `งาน ${meta.workId} ถูกปิดใช้งาน ติดต่อ ADMIN` }],
-      week,
-    );
+    return inactive();
   }
 
   if (existing && existing.departmentId !== dept.id) {
@@ -293,5 +294,6 @@ export async function submitReport(
 
   const saved = await writeReport(markdown, report, user, dept.id, week, warnings);
   if (saved === "FORBIDDEN") return forbidden(true);
+  if (saved === "WORK_INACTIVE") return inactive();
   return result(saved.version, saved.id);
 }
