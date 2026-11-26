@@ -132,10 +132,42 @@ describe("parseProgressReport", () => {
       expect(rep.progress.phases[0].end).toBeNull();
     });
 
-    it("rejects unknown ALL-CAPS module status", () => {
-      const r = parseProgressReport(example.replace("#### API", "#### F09 X — URGENT"));
-      expect(codes(r.errors)).toContain("ENUM_INVALID");
-      expect(r.errors.find((e) => e.code === "ENUM_INVALID")!.line).toBeGreaterThan(1);
+    const mod = (md: string, name: string) =>
+      parseProgressReport(md).report!.progress.phases.find((p) => p.name === "Development")!.modules.find((x) => x.name === name);
+
+    it("keeps non-status tail in the name without diagnostics", () => {
+      const md = example.replace("#### API", "#### F05 SLA — API");
+      const r = parseProgressReport(md);
+      expect(r.errors).toEqual([]);
+      expect(r.warnings.length).toBe(3);
+      expect(mod(md, "F05 SLA — API")).toMatchObject({ statusExplicit: false, status: "IN_PROGRESS" });
+    });
+
+    it("warns on near-miss module status", () => {
+      for (const tail of ["AT RISK", "ON_HOLD", "at-risk"]) {
+        const md = example.replace("#### API", `#### X — ${tail}`);
+        const r = parseProgressReport(md);
+        expect(r.errors).toEqual([]);
+        const w = r.warnings.filter((x) => x.code === "MODULE_STATUS_UNKNOWN");
+        expect(w.length).toBe(1);
+        expect(w[0].line).toBeGreaterThan(1);
+        expect(mod(md, `X — ${tail}`)).toMatchObject({ statusExplicit: false });
+      }
+    });
+
+    it("accepts lower-case underscore status", () => {
+      const md = example.replace("#### API", "#### X — at_risk");
+      expect(mod(md, "X")).toMatchObject({ status: "AT_RISK", statusExplicit: true });
+      expect(parseProgressReport(md).warnings.length).toBe(3);
+    });
+
+    it("allows End without Start", () => {
+      const md = example.replace("| 2026-11-08 | 2026-12-04 |", "|  | 2026-12-04 |");
+      const r = parseProgressReport(md);
+      expect(r.errors).toEqual([]);
+      const dev = r.report!.progress.phases.find((p) => p.name === "Development")!;
+      expect(dev.start).toBeNull();
+      expect(dev.end).toBe("2026-12-04");
     });
 
     it("keeps lower-case tail in the name", () => {

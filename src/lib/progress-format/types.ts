@@ -55,7 +55,8 @@ export type DiagnosticCode =
   | "PROGRESS_UNCHANGED"
   | "REPORT_DATE_FUTURE"
   | "REPORT_DATE_PREVIOUS_WEEK"
-  | "DEPARTMENT_MISMATCH";
+  | "DEPARTMENT_MISMATCH"
+  | "MODULE_STATUS_UNKNOWN";
 
 /** message is Thai and says how to fix the problem */
 export interface Diagnostic {

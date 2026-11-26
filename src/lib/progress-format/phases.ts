@@ -55,24 +55,28 @@ function isAllCapsToken(t: string): boolean {
   return letter;
 }
 
-/** Split "Name — STATUS" on the last em-dash; the tail must be a MODULE_STATUSES value (case-insensitive). */
+/**
+ * Split "Name — STATUS" on the last em-dash. Only a MODULE_STATUSES tail (case-insensitive) is a status;
+ * any other tail stays part of the name. Near-misses (AT RISK, ON_HOLD) also warn.
+ */
 function splitModuleHeading(
   text: string,
   line: number | null,
-  errors: Diagnostic[],
+  warnings: Diagnostic[],
 ): { name: string; status: ModuleStatus | null } {
   const at = text.lastIndexOf(MODULE_SEP);
   if (at < 0) return { name: text, status: null };
   const tail = text.slice(at + MODULE_SEP.length).trim();
   const known = MODULE_STATUSES.find((m) => m === tail.toUpperCase());
   if (known) return { name: text.slice(0, at).trim(), status: known };
-  if (isAllCapsToken(tail)) {
-    errors.push({
+  const folded = tail.toUpperCase().split(" ").join("_").split("-").join("_");
+  const nearMiss = (MODULE_STATUSES as readonly string[]).includes(folded) || (tail.includes("_") && isAllCapsToken(tail));
+  if (nearMiss) {
+    warnings.push({
       line,
-      code: "ENUM_INVALID",
-      message: `สถานะโมดูล "${tail}" ในหัวข้อ "#### ${text}" ไม่ถูกต้อง ต้องเป็นหนึ่งใน ${MODULE_STATUSES.join(", ")} หรือเอาส่วน " — ${tail}" ออก`,
+      code: "MODULE_STATUS_UNKNOWN",
+      message: `สถานะโมดูล "${tail}" ในหัวข้อ "#### ${text}" ไม่ใช่ค่าที่รองรับ ระบบจึงถือเป็นส่วนของชื่อโมดูลและคำนวณสถานะให้เอง ค่าที่ใช้ได้: ${MODULE_STATUSES.join(", ")} (บรรทัด ${line ?? "-"})`,
     });
-    return { name: text.slice(0, at).trim(), status: null };
   }
   return { name: text, status: null };
 }
@@ -220,7 +224,7 @@ export function computeProgress(phasesSection: Section, tasksSection: Section): 
       const split = splitModuleHeading(
         nodeText(node).trim().replace(/\s+/g, " "),
         node.position?.start.line ?? null,
-        errors,
+        warnings,
       );
       moduleName = split.name;
       moduleStatus = split.status;
