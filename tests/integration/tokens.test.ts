@@ -78,6 +78,7 @@ describe("requireUser / requireRole (bearer)", () => {
       username: "mgr",
       role: "MANAGER",
       departmentId: null,
+      via: "token",
     });
   });
 

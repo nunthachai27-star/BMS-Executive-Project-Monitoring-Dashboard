@@ -8,8 +8,9 @@ export const authConfig = {
   callbacks: {
     jwt({ token, user }) {
       if (user) {
-        const u = user as { id?: string; role?: string; departmentId?: number | null };
+        const u = user as { id?: string; role?: string; departmentId?: number | null; sessionVersion?: number };
         token.id = u.id;
+        token.sessionVersion = u.sessionVersion;
         token.role = u.role;
         token.departmentId = u.departmentId ?? null;
       }
@@ -18,6 +19,7 @@ export const authConfig = {
     session({ session, token }) {
       const s = session.user as unknown as Record<string, unknown>;
       s.id = token.id;
+      s.sessionVersion = token.sessionVersion;
       s.role = token.role;
       s.departmentId = token.departmentId ?? null;
       return session;

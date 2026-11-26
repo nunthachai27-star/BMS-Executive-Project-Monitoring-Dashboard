@@ -73,15 +73,23 @@ export const PATCH = withErrors(async (req: Request) => {
   }
   if (!(await prisma.user.findUnique({ where: { id: b.id } }))) throw new HttpError(404, "user not found");
   if (b.departmentId != null) await assertActiveDepartment(b.departmentId);
-  const user = await prisma.user.update({
-    where: { id: b.id },
-    data: {
-      role: b.role,
-      departmentId: b.departmentId,
-      active: b.active,
-      passwordHash: b.password ? await hashPassword(b.password) : undefined,
-    },
-    select,
-  });
+  const revoke = b.password !== undefined || b.active === false;
+  // Password reset / deactivation also bumps sessionVersion and revokes API tokens, atomically.
+  const [user] = await prisma.$transaction([
+    prisma.user.update({
+      where: { id: b.id },
+      data: {
+        role: b.role,
+        departmentId: b.departmentId,
+        active: b.active,
+        passwordHash: b.password ? await hashPassword(b.password) : undefined,
+        sessionVersion: revoke ? { increment: 1 } : undefined,
+      },
+      select,
+    }),
+    ...(revoke
+      ? [prisma.apiToken.updateMany({ where: { userId: b.id, revokedAt: null }, data: { revokedAt: new Date() } })]
+      : []),
+  ]);
   return Response.json({ user });
 });

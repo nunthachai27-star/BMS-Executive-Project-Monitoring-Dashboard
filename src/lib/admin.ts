@@ -1,9 +1,9 @@
 import type { ZodTypeAny, z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { HttpError, requireRole, requireUser, type AuthUser } from "@/lib/session";
+import { HttpError, requireRole, requireSession, type AuthUser } from "@/lib/session";
 
 export async function requireAdmin(req: Request): Promise<AuthUser> {
-  const user = await requireUser(req);
+  const user = await requireSession(req);
   requireRole(user, "ADMIN");
   return user;
 }

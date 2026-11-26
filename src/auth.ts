@@ -29,6 +29,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           name: user.username,
           role: user.role,
           departmentId: user.departmentId,
+          sessionVersion: user.sessionVersion,
         } as never;
       },
     }),

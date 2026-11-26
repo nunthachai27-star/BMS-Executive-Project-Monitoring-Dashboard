@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { requireUser, HttpError } from "@/lib/session";
+import { requireUser, requireSession, HttpError } from "@/lib/session";
 import { createToken } from "@/lib/tokens";
 import { withErrors } from "@/lib/http";
 
@@ -17,7 +17,7 @@ export const GET = withErrors(async (req: Request) => {
 });
 
 export const POST = withErrors(async (req: Request) => {
-  const user = await requireUser(req);
+  const user = await requireSession(req);
   const body = z
     .object({ label: z.string().trim().min(1).max(100) })
     .safeParse(await req.json().catch(() => null));

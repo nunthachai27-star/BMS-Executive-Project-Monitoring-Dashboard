@@ -9,7 +9,7 @@ import { resetDb } from "./setup";
 
 const req = () => new Request("http://x/api");
 const mockSession = (id: string, role = "ADMIN") =>
-  (auth as any).mockResolvedValueOnce({ user: { id, name: "stale", role, departmentId: 99 } });
+  (auth as any).mockResolvedValueOnce({ user: { id, name: "stale", role, departmentId: 99, sessionVersion: 0 } });
 
 beforeEach(async () => {
   await resetDb(prisma);
@@ -33,6 +33,7 @@ describe("requireUser (session path)", () => {
       username: "boss",
       role: "EXEC",
       departmentId: null,
+      via: "session",
     });
   });
 

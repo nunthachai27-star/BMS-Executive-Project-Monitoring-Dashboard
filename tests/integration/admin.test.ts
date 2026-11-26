@@ -1,11 +1,17 @@
 import { describe, it, expect, beforeEach, afterAll, vi } from "vitest";
 
-vi.mock("@/auth", () => ({ auth: vi.fn(async () => null) }));
+let sessionUser: { id: number; sessionVersion: number } | null = null;
+vi.mock("@/auth", () => ({
+  auth: vi.fn(async () => (sessionUser ? { user: { id: String(sessionUser.id), sessionVersion: sessionUser.sessionVersion } } : null)),
+}));
 
 import { readFileSync } from "node:fs";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
-import { createToken } from "@/lib/tokens";
+import { createToken, verifyToken } from "@/lib/tokens";
+import { requireUser } from "@/lib/session";
+import { POST as tokensPOST } from "@/app/api/tokens/route";
+import { resetFailures } from "@/lib/rateLimit";
 import { submitReport } from "@/server/ingest";
 import { GET as usersGET, POST as usersPOST, PATCH as usersPATCH } from "@/app/api/admin/users/route";
 import { GET as deptsGET, POST as deptsPOST, PATCH as deptsPATCH } from "@/app/api/admin/departments/route";
@@ -18,25 +24,32 @@ const example = readFileSync("tests/fixtures/example.md", "utf8");
 const NOW = new Date("2026-11-27T03:00:00Z");
 
 let org: Awaited<ReturnType<typeof seedOrg>>;
-let adminTok: string;
-let mgrTok: string;
+// "adminTok"/"mgrTok" are session identities; real bearer tokens start with bmsp_.
+const adminTok = "session:admin";
+const mgrTok = "session:mgr";
+let bearerAdmin: string;
 
 beforeEach(async () => {
   await resetDb(prisma);
   org = await seedOrg(prisma);
-  adminTok = (await createToken(org.admin.id, "t")).token;
-  mgrTok = (await createToken(org.hf.id, "t")).token;
+  bearerAdmin = (await createToken(org.admin.id, "t")).token;
+  sessionUser = null;
+  resetFailures(`pwchange:${org.hf.id}`);
 });
 afterAll(async () => {
   await prisma.$disconnect();
 });
 
-const req = (method: string, tok: string, body?: unknown) =>
-  new Request("http://x/api/admin", {
-    method,
-    headers: { authorization: `Bearer ${tok}`, "content-type": "application/json" },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
+const req = (method: string, tok: string, body?: unknown) => {
+  const headers: Record<string, string> = { "content-type": "application/json" };
+  if (tok.startsWith("bmsp_")) {
+    headers.authorization = `Bearer ${tok}`;
+    sessionUser = null;
+  } else {
+    sessionUser = { id: tok === adminTok ? org.admin.id : org.hf.id, sessionVersion: 0 };
+  }
+  return new Request("http://x/api/admin", { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+};
 
 describe("admin routes: authorization", () => {
   it("MANAGER gets 403 on every admin route", async () => {
@@ -54,7 +67,25 @@ describe("admin routes: authorization", () => {
     }
   });
 
+  it("ADMIN bearer API token gets 403 on admin routes, password change and token creation", async () => {
+    for (const res of [
+      await usersGET(req("GET", bearerAdmin)),
+      await usersPATCH(req("PATCH", bearerAdmin, { id: org.hf.id, password: "longenough1" })),
+      await deptsPOST(req("POST", bearerAdmin, { name: "Z" })),
+      await worksGET(req("GET", bearerAdmin)),
+      await passwordPOST(req("POST", bearerAdmin, { currentPassword: "a", newPassword: "longenough1" })),
+      await tokensPOST(req("POST", bearerAdmin, { label: "x" })),
+    ]) {
+      expect(res.status).toBe(403);
+    }
+  });
+
+  it("session can create tokens", async () => {
+    expect((await tokensPOST(req("POST", mgrTok, { label: "x" }))).status).toBe(201);
+  });
+
   it("unauthenticated gets 401", async () => {
+    sessionUser = null;
     expect((await usersGET(new Request("http://x"))).status).toBe(401);
   });
 });
@@ -150,6 +181,20 @@ describe("admin users", () => {
     expect((await usersPATCH(req("PATCH", adminTok, { id: 99999, active: true }))).status).toBe(404);
   });
 
+  it("admin password reset / deactivation revokes target tokens and bumps sessionVersion", async () => {
+    const t1 = (await createToken(org.hf.id, "a")).token;
+    await usersPATCH(req("PATCH", adminTok, { id: org.hf.id, password: "resetpass123" }));
+    expect(await verifyToken(t1)).toBeNull();
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: org.hf.id } })).sessionVersion).toBe(1);
+    const t2 = (await createToken(org.dev.id, "b")).token;
+    await usersPATCH(req("PATCH", adminTok, { id: org.dev.id, active: false }));
+    expect(await verifyToken(t2)).toBeNull();
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: org.dev.id } })).sessionVersion).toBe(1);
+    // unrelated edit does not bump
+    await usersPATCH(req("PATCH", adminTok, { id: org.exec.id, role: "MANAGER" }));
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: org.exec.id } })).sessionVersion).toBe(0);
+  });
+
   it("admin cannot deactivate or demote self", async () => {
     expect((await usersPATCH(req("PATCH", adminTok, { id: org.admin.id, active: false }))).status).toBe(400);
     expect((await usersPATCH(req("PATCH", adminTok, { id: org.admin.id, role: "MANAGER" }))).status).toBe(400);
@@ -173,6 +218,44 @@ describe("POST /api/profile/password", () => {
     expect(await bcrypt.compare("brandnewpass1", row.passwordHash)).toBe(true);
     expect(row.passwordHash.split("$")[2]).toBe("12");
   });
+  it("revokes API tokens and bumps sessionVersion; stale session -> 401", async () => {
+    const { token } = await createToken(org.hf.id, "old");
+    expect(await verifyToken(token)).not.toBeNull();
+    expect((await post({ currentPassword: "oldpassword1", newPassword: "brandnewpass1" })).status).toBe(200);
+    expect(await verifyToken(token)).toBeNull();
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: org.hf.id } })).sessionVersion).toBe(1);
+    sessionUser = { id: org.hf.id, sessionVersion: 0 };
+    await expect(requireUser(new Request("http://x"))).rejects.toMatchObject({ status: 401 });
+    sessionUser = { id: org.hf.id, sessionVersion: 1 };
+    expect((await requireUser(new Request("http://x"))).via).toBe("session");
+  });
+
+  it("429 after 5 failed current-password checks, even with the right password", async () => {
+    for (let i = 0; i < 5; i++) {
+      expect((await post({ currentPassword: "wrong-wrong", newPassword: "brandnewpass1" })).status).toBe(403);
+    }
+    const res = await post({ currentPassword: "oldpassword1", newPassword: "brandnewpass1" });
+    expect(res.status).toBe(429);
+    expect((await res.json()).error).toMatch(/[ก-๙]/);
+  });
+
+  it("success resets the failure counter", async () => {
+    for (let i = 0; i < 4; i++) await post({ currentPassword: "wrong-wrong", newPassword: "brandnewpass1" });
+    expect((await post({ currentPassword: "oldpassword1", newPassword: "brandnewpass1" })).status).toBe(200);
+    await prisma.user.update({
+      where: { id: org.hf.id },
+      data: { passwordHash: await bcrypt.hash("oldpassword1", 4), sessionVersion: 0 },
+    });
+    for (let i = 0; i < 4; i++) expect((await post({ currentPassword: "wrong-wrong", newPassword: "brandnewpass1" })).status).toBe(403);
+  });
+
+  it("rejects passwords over 72 bytes (UTF-8) but accepts exactly 72", async () => {
+    const tooLong = "ก".repeat(25); // 75 bytes
+    expect((await post({ currentPassword: "oldpassword1", newPassword: tooLong })).status).toBe(400);
+    expect((await usersPATCH(req("PATCH", adminTok, { id: org.hf.id, password: "a".repeat(73) }))).status).toBe(400);
+    expect((await usersPATCH(req("PATCH", adminTok, { id: org.hf.id, password: "a".repeat(72) }))).status).toBe(200);
+  });
+
   it("wrong current -> 403; short new -> 400", async () => {
     expect((await post({ currentPassword: "nope-nope", newPassword: "brandnewpass1" })).status).toBe(403);
     expect((await post({ currentPassword: "oldpassword1", newPassword: "short" })).status).toBe(400);

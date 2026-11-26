@@ -31,6 +31,7 @@ model User {
   department   Department? @relation(fields: [departmentId], references: [id])
   active       Boolean     @default(true)
   lastLoginAt  DateTime?
+  sessionVersion Int       @default(0)
   tokens       ApiToken[]
   managedWorks Work[]      @relation("WorkManager")
   reports      Report[]
