@@ -1,10 +1,20 @@
-import type { Severity, WorkStatus } from "@/lib/progress-format";
+import type { Issue, ParsedReport, Severity, WorkStatus } from "@/lib/progress-format";
 
 export type DisplayStatus = WorkStatus | "LATE";
 export type KpiBucket = "NOT_STARTED" | "IN_PROGRESS" | "WAITING_DECISION" | "DONE" | "LATE" | "EXCLUDED";
 export type DeptStatus = "URGENT" | "FOLLOW_UP" | "WATCH" | "NORMAL";
 
 const SEVERITY_RANK: Record<Severity, number> = { LOW: 0, MEDIUM: 1, HIGH: 2, CRITICAL: 3 };
+
+/** Highest impact among unresolved issues, or null when there are none. */
+export function maxOpenImpact(issues: Pick<Issue, "impact" | "status">[]): Severity | null {
+  let max: Severity | null = null;
+  for (const i of issues) {
+    if (i.status === "RESOLVED") continue;
+    if (max === null || SEVERITY_RANK[i.impact] > SEVERITY_RANK[max]) max = i.impact;
+  }
+  return max;
+}
 
 export function displayStatus(status: WorkStatus, dueDate: string, today: string): DisplayStatus {
   if (status !== "DONE" && status !== "CANCELLED" && today > dueDate) return "LATE";
@@ -89,3 +99,14 @@ export const RISK_COLOR: Record<Severity, string> = {
   LOW: "#16a34a",
 };
 export const NOT_STARTED_COLOR = "#94a3b8";
+
+/** Health of any parsed report (e.g. an older version), using the same rules as the dashboard rows. */
+export function healthFromParsed(p: ParsedReport, today: string): Health {
+  const status = displayStatus(p.meta.status, p.meta.dueDate, today);
+  return workHealth({
+    bucket: kpiBucket(status),
+    status,
+    risk: displayRisk(p.meta.risk, maxOpenImpact(p.issues)),
+    blockedIssues: p.issues.filter((i) => i.status === "BLOCKED").length,
+  });
+}

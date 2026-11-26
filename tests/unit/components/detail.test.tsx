@@ -121,4 +121,26 @@ describe("detail components", () => {
     expect(screen.getByText("✔")).toBeTruthy();
     expect(screen.getByText("งาน X").closest("a")!.getAttribute("href")).toBe("/works/HF-X");
   });
+
+  it("timelineLayout keeps due date inside range and clamps", () => {
+    const early = timelineLayout([phase({ name: "A", start: "2026-11-10", end: "2026-11-19" })], "2026-11-01", "2026-11-05")!;
+    expect(early.start).toBe("2026-11-01");
+    expect(early.releasePct).toBeGreaterThanOrEqual(0);
+    expect(early.bars[0].leftPct).toBeGreaterThan(0);
+    const far = timelineLayout([phase({ name: "A", start: "2026-11-01", end: "2026-11-10" })], "2026-11-30", "2026-11-05")!;
+    expect(far.releasePct).toBeLessThanOrEqual(100);
+    expect(far.releasePct).toBeGreaterThan(95);
+    for (const m of far.months) expect(m.leftPct + m.widthPct).toBeLessThanOrEqual(100.0001);
+  });
+
+  it("rings show em dash when value is null", () => {
+    const { unmount } = render(
+      <TestingCard testing={{ total: 0, passed: 0, failed: 0, pending: 0, passRate: null, passRateOfTotal: null, executedRate: null, notes: [] }} />,
+    );
+    expect(screen.getByText("—", { selector: "strong" })).toBeTruthy();
+    expect(screen.queryByText("0%")).toBeNull();
+    unmount();
+    render(<ReadinessCard readiness={{ items: [], percent: null }} />);
+    expect(screen.getByText("—", { selector: "strong" })).toBeTruthy();
+  });
 });

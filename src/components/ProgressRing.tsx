@@ -5,16 +5,16 @@ export function ProgressRing({
   size = 120,
   stroke = 14,
 }: {
-  value: number;
+  value: number | null;
   color?: string;
   label?: string;
   size?: number;
   stroke?: number;
 }) {
-  const v = Math.max(0, Math.min(100, value));
+  const v = Math.max(0, Math.min(100, value ?? 0));
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
-  const text = `${Math.round(v * 10) / 10}%`;
+  const text = value === null ? "—" : `${Math.round(v * 10) / 10}%`;
   return (
     <div className="ring" style={{ width: size, height: size }} role="img" aria-label={`${label ?? "progress"} ${text}`}>
       <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>

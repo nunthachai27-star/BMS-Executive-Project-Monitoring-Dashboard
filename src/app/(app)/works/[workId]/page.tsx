@@ -17,27 +17,12 @@ import { SummaryCard } from "@/components/SummaryCard";
 import { TestingCard } from "@/components/TestingCard";
 import { VersionHistory } from "@/components/VersionHistory";
 import type { ParsedReport } from "@/lib/progress-format";
-import { displayRisk, displayStatus, kpiBucket, workHealth, type Health } from "@/lib/rules";
+import { healthFromParsed } from "@/lib/rules";
 import { thaiDateTime, thaiShortDate } from "@/lib/thaiDate";
 import { formatWeekThai, todayBangkok } from "@/lib/week";
 import { getReportVersion, getWorkDetail, parseReportParam } from "@/server/weekView";
 
 export const dynamic = "force-dynamic";
-
-const SEV = { LOW: 0, MEDIUM: 1, HIGH: 2, CRITICAL: 3 } as const;
-
-/** Health of an arbitrary (possibly older) version, using the same rules as the dashboard. */
-function healthOf(p: ParsedReport, today: string): Health {
-  const status = displayStatus(p.meta.status, p.meta.dueDate, today);
-  const open = p.issues.filter((i) => i.status !== "RESOLVED");
-  const maxImpact = open.reduce<keyof typeof SEV | null>((a, i) => (a === null || SEV[i.impact] > SEV[a] ? i.impact : a), null);
-  return workHealth({
-    bucket: kpiBucket(status),
-    status,
-    risk: displayRisk(p.meta.risk, maxImpact),
-    blockedIssues: p.issues.filter((i) => i.status === "BLOCKED").length,
-  });
-}
 
 export default async function WorkPage({ params, searchParams }: { params: { workId: string }; searchParams: { report?: string } }) {
   await getPageUser();
@@ -52,7 +37,7 @@ export default async function WorkPage({ params, searchParams }: { params: { wor
   const p: ParsedReport = version ? version.parsed : detail.latest;
   const warnings = version ? version.warnings : detail.warnings;
   const today = todayBangkok(new Date());
-  const health = version ? healthOf(p, today) : work.health;
+  const health = version ? healthFromParsed(p, today) : work.health;
   const submittedAt = version ? version.submittedAt : history[0].submittedAt;
   const reportQs = version ? `?report=${version.reportId}` : "";
   const overall = Math.round(p.progress.overall * 10) / 10;
@@ -72,7 +57,7 @@ export default async function WorkPage({ params, searchParams }: { params: { wor
         <a href="#feature">Feature</a>
         <a href="#issue">Issue</a>
         <a href="#test">Test</a>
-        <a href="#release">Release</a>
+        {p.releaseReadiness && <a href="#release">Release</a>}
         <a href="#docs">เอกสาร (.md)</a>
       </nav>
 
@@ -146,6 +131,8 @@ export default async function WorkPage({ params, searchParams }: { params: { wor
                 key={i}
                 remarkPlugins={[remarkGfm]}
                 skipHtml
+                disallowedElements={["img"]}
+                unwrapDisallowed
                 components={{
                   table: ({ children }) => (
                     <div className="tscroll">

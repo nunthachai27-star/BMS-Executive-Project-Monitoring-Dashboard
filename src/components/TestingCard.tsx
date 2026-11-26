@@ -11,7 +11,7 @@ export function TestingCard({ testing }: { testing: Testing | null }) {
         <p className="muted">ยังไม่มีข้อมูลการทดสอบ — เพิ่มหัวข้อ ## Testing ในไฟล์ .md</p>
       ) : (
         <div className="test-body">
-          <ProgressRing value={testing.passRateOfTotal ?? 0} label="Test Pass Rate" color="#16a34a" size={130} />
+          <ProgressRing value={testing.passRateOfTotal} label="Test Pass Rate" color="#16a34a" size={130} />
           <div>
             <dl className="kv">
               <dt><span className="dot" style={{ background: "#16a34a" }} />Passed</dt><dd>{testing.passed}</dd>

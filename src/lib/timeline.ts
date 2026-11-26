@@ -29,11 +29,11 @@ export function timelineLayout(phases: PhaseResult[], dueDate: string, today: st
     .filter((x): x is { p: PhaseResult; start: string; end: string } => x !== null);
   if (dated.length === 0) return null;
 
-  const min = dated.reduce((a, d) => (d.start < a ? d.start : a), dated[0].start);
+  const min = dated.reduce((a, d) => (d.start < a ? d.start : a), dueDate < dated[0].start ? dueDate : dated[0].start);
   const max = [dueDate, ...dated.map((d) => d.end)].reduce((a, b) => (b > a ? b : a));
   const lo = dayNum(min);
   const total = dayNum(max) - lo + 1;
-  const pct = (n: number) => (n / total) * 100;
+  const pct = (n: number) => Math.max(0, Math.min(100, (n / total) * 100));
 
   const months: TimelineLayout["months"] = [];
   const [y0, m0] = min.split("-").map(Number);

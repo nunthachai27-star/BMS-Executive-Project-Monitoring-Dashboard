@@ -5,8 +5,8 @@ import {
   parseProgressReport,
   type Diagnostic,
   type ParsedReport,
-  type Severity,
 } from "@/lib/progress-format";
+import { maxOpenImpact } from "@/lib/rules";
 import { canSubmit } from "@/server/permissions";
 import { currentWeekKey, previousWeekKey, todayBangkok, weekKeyOf } from "@/lib/week";
 
@@ -26,7 +26,6 @@ export interface SubmitResult {
   warnings: Diagnostic[];
 }
 
-const SEVERITY_RANK: Record<Severity, number> = { LOW: 0, MEDIUM: 1, HIGH: 2, CRITICAL: 3 };
 const MAX_ATTEMPTS = 3;
 
 const round1 = (n: number) => Math.round(n * 10) / 10;
@@ -71,10 +70,7 @@ async function writeReport(
 ): Promise<{ id: number; version: number } | "FORBIDDEN"> {
   const { meta } = report;
   const openIssues = report.issues.filter((i) => i.status !== "RESOLVED");
-  let maxImpact: Severity | null = null;
-  for (const i of openIssues) {
-    if (maxImpact === null || SEVERITY_RANK[i.impact] > SEVERITY_RANK[maxImpact]) maxImpact = i.impact;
-  }
+  const maxImpact = maxOpenImpact(report.issues);
   const t = report.testing;
 
   for (let attempt = 1; ; attempt++) {

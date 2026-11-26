@@ -66,3 +66,24 @@ describe("rules", () => {
     });
   });
 });
+
+import { healthFromParsed, maxOpenImpact } from "@/lib/rules";
+import type { ParsedReport } from "@/lib/progress-format";
+
+describe("healthFromParsed / maxOpenImpact", () => {
+  const base = (over: Partial<ParsedReport["meta"]>, issues: unknown[]) =>
+    ({ meta: { status: "IN_PROGRESS", risk: "HIGH", dueDate: "2026-12-31", ...over }, issues }) as unknown as ParsedReport;
+  it("HIGH risk + BLOCKED issue -> BLOCKED", () => {
+    const p = base({}, [{ impact: "LOW", status: "BLOCKED" }]);
+    expect(healthFromParsed(p, "2026-11-26")).toBe("BLOCKED");
+  });
+  it("HIGH risk alone -> AT_RISK; done -> DONE; late -> AT_RISK", () => {
+    expect(healthFromParsed(base({}, []), "2026-11-26")).toBe("AT_RISK");
+    expect(healthFromParsed(base({ status: "DONE" }, []), "2026-11-26")).toBe("DONE");
+    expect(healthFromParsed(base({ risk: "LOW", dueDate: "2026-11-01" }, []), "2026-11-26")).toBe("AT_RISK");
+  });
+  it("maxOpenImpact ignores resolved", () => {
+    expect(maxOpenImpact([{ impact: "CRITICAL", status: "RESOLVED" }, { impact: "MEDIUM", status: "OPEN" }])).toBe("MEDIUM");
+    expect(maxOpenImpact([])).toBeNull();
+  });
+});

@@ -16,7 +16,7 @@ export function ReadinessCard({ readiness }: { readiness: { items: ChecklistItem
             </li>
           ))}
         </ul>
-        <ProgressRing value={percent ?? 0} label="Release Readiness" color="#f59e0b" size={120} />
+        <ProgressRing value={percent} label="Release Readiness" color="#f59e0b" size={120} />
       </div>
     </section>
   );
