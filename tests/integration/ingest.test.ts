@@ -173,4 +173,32 @@ describe("submitReport", () => {
     expect(w.ownerName).toBe("Nuntachai");
     expect(await prisma.report.count()).toBe(1);
   });
+
+  it("WORK_INACTIVE: manager rejected, ADMIN may still submit and the work stays inactive", async () => {
+    await submitReport(example, hf, { dryRun: false, now: NOW });
+    await prisma.work.update({ where: { workId: "HF-ATLAS-RAM" }, data: { active: false } });
+    const r = await submitReport(example, hf, { dryRun: false, now: NOW });
+    expect(r.accepted).toBe(false);
+    expect(r.errors.map((e) => e.code)).toContain("WORK_INACTIVE");
+    expect(r.errors[0].message).toContain("ติดต่อ ADMIN");
+    expect(await prisma.report.count()).toBe(1);
+    const a = await submitReport(example, admin, { dryRun: false, now: NOW });
+    expect(a.accepted).toBe(true);
+    const w = await prisma.work.findUniqueOrThrow({ where: { workId: "HF-ATLAS-RAM" } });
+    expect(w.active).toBe(false);
+  });
+
+  it("late previous-week submission does not overwrite newer Work metadata", async () => {
+    const cur = example.replace(/^title: .*$/m, "title: Newer Title").replace(/^owner: .*$/m, "owner: Newer Owner");
+    expect((await submitReport(cur, hf, { dryRun: false, now: NOW })).accepted).toBe(true);
+    const late = withDate(example, "2026-11-20").replace(/^title: .*$/m, "title: Old Title").replace(/^owner: .*$/m, "owner: Old Owner");
+    const r = await submitReport(late, hf, { dryRun: false, now: NOW });
+    expect(r.accepted).toBe(true);
+    const w = await prisma.work.findUniqueOrThrow({ where: { workId: "HF-ATLAS-RAM" } });
+    expect(w.title).toBe("Newer Title");
+    expect(w.ownerName).toBe("Newer Owner");
+    // a same/newer week still updates
+    await submitReport(example.replace(/^title: .*$/m, "title: Latest"), hf, { dryRun: false, now: NOW });
+    expect((await prisma.work.findUniqueOrThrow({ where: { workId: "HF-ATLAS-RAM" } })).title).toBe("Latest");
+  });
 });

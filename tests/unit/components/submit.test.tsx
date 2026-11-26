@@ -64,4 +64,50 @@ describe("SubmitDropzone", () => {
     await waitFor(() => expect(screen.getByText(/ฉบับที่ 3/)).toBeTruthy());
     expect(screen.getByRole("link", { name: "เปิดหน้าโครงการ" }).getAttribute("href")).toBe("/works/HF-A");
   });
+
+  async function confirmWith(finalResults: unknown[]) {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ results: [ok, { ...ok, file: "c.md", work_id: "HF-C" }] }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ results: finalResults }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<SubmitDropzone />);
+    fireEvent.change(screen.getByTestId("file-input"), { target: { files: [new File(["x"], "a.md"), new File(["x"], "c.md")] } });
+    fireEvent.click(await screen.findByRole("button", { name: "ยืนยันส่ง (2 ไฟล์)" }));
+  }
+
+  it("final heading: all accepted", async () => {
+    await confirmWith([ok, { ...ok, file: "c.md" }]);
+    expect(await screen.findByText("ส่งรายงานเรียบร้อย")).toBeTruthy();
+  });
+
+  it("final heading: partial, with diagnostics of the failed file", async () => {
+    await confirmWith([ok, { ...bad, file: "c.md" }]);
+    expect(await screen.findByText("ส่งได้ 1 จาก 2 ไฟล์")).toBeTruthy();
+    expect(screen.getByText("พังแล้ว")).toBeTruthy();
+    expect(screen.queryByText("ส่งรายงานเรียบร้อย")).toBeNull();
+  });
+
+  it("final heading: none accepted", async () => {
+    await confirmWith([{ ...bad, file: "a.md" }, { ...bad, file: "c.md" }]);
+    expect(await screen.findByText("ส่งไม่สำเร็จ")).toBeTruthy();
+  });
+
+  it.each([
+    [401, "เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่"],
+    [413, "ไฟล์ใหญ่เกินกำหนด"],
+    [415, /ชนิดไฟล์ไม่รองรับ/],
+  ])("maps HTTP %s to a Thai message", async (status, text) => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ error: "english" }), { status: status as number })));
+    render(<SubmitDropzone />);
+    fireEvent.change(screen.getByTestId("file-input"), { target: { files: [new File(["x"], "a.md")] } });
+    expect(await screen.findByText(text)).toBeTruthy();
+    expect(screen.queryByText("english")).toBeNull();
+  });
+
+  it("maps a network failure to a Thai message", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("Failed to fetch"); }));
+    render(<SubmitDropzone />);
+    fireEvent.change(screen.getByTestId("file-input"), { target: { files: [new File(["x"], "a.md")] } });
+    expect(await screen.findByText(/เชื่อมต่อเซิร์ฟเวอร์ไม่ได้/)).toBeTruthy();
+  });
 });

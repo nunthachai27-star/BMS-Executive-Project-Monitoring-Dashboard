@@ -80,11 +80,18 @@ async function writeReport(
           // Re-check permission against what is actually stored now (the pre-check ran outside this txn).
           const current = await tx.work.findUnique({ where: { workId: meta.workId } });
           if (!canSubmit(user, current, departmentId)) return "FORBIDDEN" as const;
+          // A late report for an earlier week must not overwrite newer Work metadata.
+          const newest = current
+            ? await tx.report.aggregate({ where: { workRef: current.id }, _max: { weekKey: true } })
+            : null;
+          const isNewest = !newest?._max.weekKey || week >= newest._max.weekKey;
           const work = current
-            ? await tx.work.update({
-                where: { id: current.id },
-                data: { title: meta.title, project: meta.project, workstream: meta.workstream, ownerName: meta.owner },
-              })
+            ? isNewest
+              ? await tx.work.update({
+                  where: { id: current.id },
+                  data: { title: meta.title, project: meta.project, workstream: meta.workstream, ownerName: meta.owner },
+                })
+              : current
             : await tx.work.create({
                 data: {
                   workId: meta.workId,
@@ -224,6 +231,12 @@ export async function submitReport(
     return fail([{ line: null, code: "FORBIDDEN", message }], week);
   };
   if (!canSubmit(user, existing, dept.id)) return forbidden(existing !== null);
+  if (existing && !existing.active && user.role !== "ADMIN") {
+    return fail(
+      [{ line: null, code: "WORK_INACTIVE", message: `งาน ${meta.workId} ถูกปิดใช้งาน ติดต่อ ADMIN` }],
+      week,
+    );
+  }
 
   if (existing && existing.departmentId !== dept.id) {
     warnings.push({

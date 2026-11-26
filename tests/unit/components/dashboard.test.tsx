@@ -41,6 +41,11 @@ describe("dashboard components", () => {
     expect(screen.getByText("(10.5%)")).toBeTruthy();
   });
 
+  it("HealthKpiCards shows the not-started count so the cards add up", () => {
+    render(<HealthKpiCards health={{ total: 41, done: 12, onTrack: 14, atRisk: 8, blocked: 4, notStarted: 3 }} />);
+    expect(screen.getByText("ยังไม่เริ่ม 3 งาน")).toBeTruthy();
+  });
+
   it("WorkstreamTable renders a row per workstream with avg progress", () => {
     render(
       <WorkstreamTable

@@ -18,6 +18,15 @@ type Result = {
 const MAX_FILES = 20;
 const MAX_BYTES = 1024 * 1024;
 
+function httpMessage(status: number): string {
+  if (status === 401) return "เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่";
+  if (status === 403) return "คุณไม่มีสิทธิ์ส่งรายงาน";
+  if (status === 413) return "ไฟล์ใหญ่เกินกำหนด";
+  if (status === 415) return "ชนิดไฟล์ไม่รองรับ ส่งได้เฉพาะไฟล์ .md";
+  if (status === 429) return "ส่งบ่อยเกินไป กรุณารอสักครู่แล้วลองใหม่";
+  return `เกิดข้อผิดพลาดจากเซิร์ฟเวอร์ (${status}) กรุณาลองใหม่`;
+}
+
 function weekLabel(w: string | null) {
   if (!w) return "—";
   try {
@@ -39,9 +48,14 @@ export function SubmitDropzone({ workHint }: { workHint?: string }) {
   async function post(list: File[], dry: boolean): Promise<Result[]> {
     const fd = new FormData();
     for (const f of list) fd.append("files", f);
-    const res = await fetch(dry ? "/api/reports?dry_run=1" : "/api/reports", { method: "POST", body: fd });
+    let res: Response;
+    try {
+      res = await fetch(dry ? "/api/reports?dry_run=1" : "/api/reports", { method: "POST", body: fd });
+    } catch {
+      throw new Error("เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ กรุณาตรวจสอบเครือข่ายแล้วลองใหม่");
+    }
     const body = await res.json().catch(() => null);
-    if (!res.ok || !body?.results) throw new Error(body?.error ?? `เกิดข้อผิดพลาด (${res.status})`);
+    if (!res.ok || !body?.results) throw new Error(httpMessage(res.status));
     return body.results as Result[];
   }
 
@@ -184,7 +198,13 @@ export function SubmitDropzone({ workHint }: { workHint?: string }) {
 
       {final && (
         <div className="card">
-          <h3 className="card-title">ส่งรายงานเรียบร้อย</h3>
+          <h3 className="card-title">
+            {final.every((r) => r.accepted)
+              ? "ส่งรายงานเรียบร้อย"
+              : final.some((r) => r.accepted)
+                ? `ส่งได้ ${final.filter((r) => r.accepted).length} จาก ${final.length} ไฟล์`
+                : "ส่งไม่สำเร็จ"}
+          </h3>
           <ul>
             {final.map((r, i) => (
               <li key={i}>
@@ -200,7 +220,10 @@ export function SubmitDropzone({ workHint }: { workHint?: string }) {
                     )}
                   </>
                 ) : (
-                  "ไม่สำเร็จ"
+                  <>
+                    ไม่สำเร็จ
+                    <DiagnosticsList kind="error" items={r.errors} />
+                  </>
                 )}
               </li>
             ))}

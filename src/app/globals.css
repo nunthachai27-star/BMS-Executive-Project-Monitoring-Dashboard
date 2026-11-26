@@ -12,7 +12,7 @@
 
 body {
   margin: 0;
-  font-family: Sarabun, sans-serif;
+  font-family: var(--font-sarabun), Sarabun, sans-serif;
   background: var(--bg);
   color: var(--text);
 }

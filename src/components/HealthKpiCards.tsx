@@ -22,6 +22,7 @@ export function HealthKpiCards({ health }: { health: WeekView["health"] }) {
             <div className="hkpi-n">
               <strong>{c.n}</strong> <span>งาน</span>
             </div>
+            {!c.showPct && <div className="muted small">ยังไม่เริ่ม {health.notStarted} งาน</div>}
             {c.showPct && <div className="muted small">({pct(c.n, health.total)}%)</div>}
           </div>
         </div>
