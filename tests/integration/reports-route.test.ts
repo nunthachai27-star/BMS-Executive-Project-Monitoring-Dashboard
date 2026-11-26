@@ -159,4 +159,28 @@ describe("POST /api/reports", () => {
     const res = await POST(new Request("http://x/api/reports", { method: "POST", headers: auth(), body: fd }));
     expect(res.status).toBe(413);
   });
+
+  it("multipart with a mixed-case boundary is accepted", async () => {
+    const b = "----WebKitFormBoundaryAbCdEf123";
+    const CRLF = String.fromCharCode(13, 10);
+    const body = [
+      `--${b}`,
+      'Content-Disposition: form-data; name="files"; filename="good.md"',
+      "Content-Type: text/markdown",
+      "",
+      fresh(),
+      `--${b}--`,
+      "",
+    ].join(CRLF);
+    const res = await POST(
+      new Request("http://x/api/reports", {
+        method: "POST",
+        headers: { ...auth(), "content-type": `multipart/form-data; boundary=${b}` },
+        body,
+      }),
+    );
+    expect(res.status).toBe(200);
+    const { results } = await res.json();
+    expect(results[0].accepted).toBe(true);
+  });
 });

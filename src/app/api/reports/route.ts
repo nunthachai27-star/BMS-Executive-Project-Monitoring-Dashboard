@@ -40,7 +40,8 @@ export const POST = withErrors(async (req: Request) => {
   const user = await requireUser(req);
   const dryRun = new URL(req.url).searchParams.get("dry_run") === "1";
   const now = new Date();
-  const type = (req.headers.get("content-type") ?? "").toLowerCase();
+  const rawType = req.headers.get("content-type") ?? "";
+  const type = rawType.toLowerCase();
 
   if (type.startsWith("text/markdown")) {
     checkContentLength(req, MAX_BYTES);
@@ -52,7 +53,7 @@ export const POST = withErrors(async (req: Request) => {
   if (type.startsWith("multipart/form-data")) {
     checkContentLength(req, MAX_MULTIPART_BYTES);
     const buf = await readCapped(req, MAX_MULTIPART_BYTES);
-    const form = await new Response(new Uint8Array(buf), { headers: { "content-type": type } }).formData().catch(() => {
+    const form = await new Response(new Uint8Array(buf), { headers: { "content-type": rawType } }).formData().catch(() => {
       throw new HttpError(400, "invalid multipart body");
     });
     const files = form.getAll("files").filter((f): f is File => typeof f !== "string");

@@ -231,7 +231,7 @@ export async function submitReport(
     warnings.push({
       line: null,
       code: "DEPARTMENT_MISMATCH",
-      message: `department "${meta.department}" ต่างจากหน่วยงานที่บันทึกไว้ของงาน ${meta.workId} — ระบบใช้หน่วยงานเดิมต่อไป เฉพาะผู้ดูแลระบบ (ADMIN) เท่านั้นที่ย้ายหน่วยงานได้ ให้แก้ department ในไฟล์ให้ตรงกับของเดิม`,
+      message: `department "${meta.department}" ต่างจากหน่วยงานที่บันทึกไว้ของงาน ${meta.workId} — ระบบใช้หน่วยงานเดิมต่อไป เฉพาะผู้ดูแลระบบ (ADMIN) ย้ายหน่วยงานได้ ให้ ADMIN ย้ายฝ่ายในหน้า Admin หรือแก้ department ในไฟล์ให้ตรงกับของเดิม`,
     });
   }
 

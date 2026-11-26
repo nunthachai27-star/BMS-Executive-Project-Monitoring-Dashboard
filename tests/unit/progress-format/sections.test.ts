@@ -25,11 +25,40 @@ describe("section parsers", () => {
 
 describe("regex safety", () => {
   it("summary subsection matching is linear on long lines", () => {
-    for (const line of ["### " + " ".repeat(50000) + "x", "### " + " ".repeat(50000), "### " + "#".repeat(50000) + "x", "- [ ] " + " ".repeat(50000), "- " + " ".repeat(50000) + " x", "- [ ]" + " ".repeat(50000) + " ", "- " + " ".repeat(50000) + " x"]) {
-      const md = `## Summary\n\n${line}\n\n### Problem\na\n\n### Next Action\n${line}\n`;
-      const t0 = performance.now();
-      parseSummary(sec(md, "summary"));
-      expect(performance.now() - t0).toBeLessThan(200);
-    }
+    const lines = (n: number) => [
+      "### " + " ".repeat(n) + "x",
+      "### " + " ".repeat(n),
+      "### " + "#".repeat(n) + "x",
+      "- [ ] " + " ".repeat(n),
+      "- " + " ".repeat(n) + " x",
+      "- [ ]" + " ".repeat(n) + " ",
+    ];
+    // best of 3 to shed GC / scheduler noise
+    const time = (line: string) => {
+      const md = `## Summary
+
+${line}
+
+### Problem
+a
+
+### Next Action
+${line}
+`;
+      const section = sec(md, "summary");
+      let best = Infinity;
+      for (let k = 0; k < 3; k++) {
+        const t0 = performance.now();
+        parseSummary(section);
+        best = Math.min(best, performance.now() - t0);
+      }
+      return best;
+    };
+    const small = lines(5000);
+    const big = lines(50000);
+    // 10x input: linear ~10x, quadratic ~100x
+    big.forEach((line, i) => {
+      expect(time(line)).toBeLessThan(time(small[i]) * 40 + 50);
+    });
   });
 });
