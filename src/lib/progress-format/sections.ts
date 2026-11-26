@@ -34,12 +34,19 @@ function isRealDate(s: string): boolean {
 
 // ---------------------------------------------------------------- Summary
 
+function stripTrailingHashes(s: string): string {
+  let end = s.length;
+  while (end > 0 && s[end - 1] === "#") end--;
+  return s.slice(0, end);
+}
+
 function parseNextAction(
   raw: string,
   done: boolean,
   line: number,
 ): { action: NextAction; warning: Diagnostic | null } {
-  const parts = raw.split(/\s+[—-]\s+/).map((p) => p.trim());
+  const sep = raw.includes(" — ") ? " — " : " - ";
+  const parts = raw.split(sep).map((p) => p.trim());
   let text = parts[0];
   let owner: string | null = null;
   let due: string | null = null;
@@ -74,10 +81,10 @@ export function parseSummary(section: Section): SectionResult<Summary> {
   lines.forEach((text, i) => {
     if (i === 0) return;
     const line = section.line + i;
-    if (/^\s*(```|~~~)/.test(text)) fence = !fence;
-    const h = !fence ? /^###\s+(.*?)\s*#*\s*$/.exec(text) : null;
-    if (h) {
-      const k = h[1].trim().replace(/\s+/g, " ").toLowerCase();
+    const trimmed = text.trim();
+    if (trimmed.startsWith("```") || trimmed.startsWith("~~~")) fence = !fence;
+    if (!fence && /^###\s/.test(trimmed)) {
+      const k = stripTrailingHashes(trimmed.slice(3)).trim().replace(/\s+/g, " ").toLowerCase();
       current = ["problem", "solution", "result", "next action"].includes(k) ? k : null;
       if (current && !buckets[current]) buckets[current] = { line, lines: [] };
       return;
@@ -103,9 +110,9 @@ export function parseSummary(section: Section): SectionResult<Summary> {
 
   const nextActions: NextAction[] = [];
   for (const l of buckets["next action"]?.lines ?? []) {
-    const m = /^\s*[-*+]\s+(?:\[([ xX])\]\s+)?(.*\S)\s*$/.exec(l.text);
-    if (!m) continue;
-    const { action, warning } = parseNextAction(m[2], m[1] === "x" || m[1] === "X", l.line);
+    const m = /^[-*+]\s+(?:\[([ xX])\]\s+)?(.*)$/.exec(l.text.trim());
+    if (!m || m[2].trim() === "") continue;
+    const { action, warning } = parseNextAction(m[2].trim(), m[1] === "x" || m[1] === "X", l.line);
     nextActions.push(action);
     if (warning) warnings.push(warning);
   }
