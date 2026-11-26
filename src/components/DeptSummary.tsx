@@ -8,7 +8,8 @@ export function DeptSummary({ rows }: { rows: WeekView["byDepartment"] }) {
   return (
     <section className="card">
       <h2 className="card-title">สรุปรายฝ่าย</h2>
-      <table className="table responsive">
+      <div className="tscroll">
+<table className="table responsive">
         <thead>
           <tr><th>ฝ่าย</th><th>ทั้งหมด</th><th>กำลังทำ</th><th>ยังไม่ทำ</th><th>เสี่ยงสูง</th><th>ล่าช้า</th><th>สถานะ</th></tr>
         </thead>
@@ -27,6 +28,7 @@ export function DeptSummary({ rows }: { rows: WeekView["byDepartment"] }) {
           {rows.length === 0 && <tr><td colSpan={7} className="muted">ไม่มีข้อมูล</td></tr>}
         </tbody>
       </table>
+</div>
     </section>
   );
 }

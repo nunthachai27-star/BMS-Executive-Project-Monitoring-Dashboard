@@ -22,7 +22,8 @@ export function TopActionsTable({ works }: { works: WorkRow[] }) {
           </button>
         )}
       </div>
-      <table className="table responsive">
+      <div className="tscroll">
+<table className="table responsive">
         <thead>
           <tr>
             <th>ID</th>
@@ -54,6 +55,7 @@ export function TopActionsTable({ works }: { works: WorkRow[] }) {
           )}
         </tbody>
       </table>
+</div>
     </section>
   );
 }

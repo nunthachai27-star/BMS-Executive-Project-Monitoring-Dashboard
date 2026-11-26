@@ -28,7 +28,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: SP 
         workstream={workstream}
       />
       {view.lastUpdated && <p className="muted small">อัปเดตล่าสุด {thaiDateTime(view.lastUpdated)}</p>}
-      <OverviewContent view={view} filtered={!!workstream} clearHref={`/?week=${week}`} />
+      <OverviewContent view={view} filtered={!!workstream} unfilteredTotal={all.works.length} clearHref={`/?week=${week}`} />
     </>
   );
 }

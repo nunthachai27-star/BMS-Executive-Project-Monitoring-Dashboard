@@ -7,7 +7,8 @@ export function AttentionTable({ rows }: { rows: WorkRow[] }) {
   return (
     <section className="card">
       <h2 className="card-title">งานที่ต้องให้ความสนใจ ({rows.length})</h2>
-      <table className="table responsive">
+      <div className="tscroll">
+<table className="table responsive">
         <thead>
           <tr><th>ID</th><th>งาน</th><th>ฝ่าย</th><th>สถานะ</th><th>ความเสี่ยง</th><th>กำหนดเสร็จ</th></tr>
         </thead>
@@ -25,6 +26,7 @@ export function AttentionTable({ rows }: { rows: WorkRow[] }) {
           {rows.length === 0 && <tr><td colSpan={6} className="muted">ไม่มีงานที่ต้องติดตาม</td></tr>}
         </tbody>
       </table>
+</div>
     </section>
   );
 }

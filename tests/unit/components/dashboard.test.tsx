@@ -7,7 +7,7 @@ import { WorkstreamTable } from "@/components/WorkstreamTable";
 import { TopActionsTable } from "@/components/TopActionsTable";
 import { DecisionsPanel } from "@/components/DecisionsPanel";
 import { DeptSummary } from "@/components/DeptSummary";
-import { OverviewContent } from "@/components/OverviewContent";
+import { emptyKind, OverviewContent } from "@/components/OverviewContent";
 
 afterEach(cleanup);
 
@@ -101,9 +101,21 @@ describe("dashboard components", () => {
   });
 
   it("filter with no matches shows the no-match message and clear link", () => {
-    render(<OverviewContent view={empty} filtered clearHref="/?week=2026-W48" />);
+    render(<OverviewContent view={empty} filtered unfilteredTotal={5} clearHref="/?week=2026-W48" />);
     expect(screen.getByText(/ไม่พบงานตามตัวกรองที่เลือก/)).toBeTruthy();
     expect(screen.getByText("ล้างตัวกรอง").closest("a")?.getAttribute("href")).toBe("/?week=2026-W48");
     expect(screen.queryByText(/ยังไม่มีรายงาน/)).toBeNull();
+  });
+
+  it("emptyKind: empty week beats filter", () => {
+    expect(emptyKind(0, 0, true)).toBe("empty");
+    expect(emptyKind(0, 0, false)).toBe("empty");
+    expect(emptyKind(5, 0, true)).toBe("nomatch");
+    expect(emptyKind(5, 2, true)).toBe("none");
+  });
+
+  it("filtered view with an empty week shows the empty state", () => {
+    render(<OverviewContent view={empty} filtered unfilteredTotal={0} />);
+    expect(screen.getByText(/ยังไม่มีรายงาน/)).toBeTruthy();
   });
 });

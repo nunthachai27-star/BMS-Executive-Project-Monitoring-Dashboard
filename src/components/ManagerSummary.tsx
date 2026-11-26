@@ -5,7 +5,8 @@ export function ManagerSummary({ rows }: { rows: WeekView["managers"] }) {
   return (
     <section className="card">
       <h2 className="card-title">สรุปรายผู้จัดการ</h2>
-      <table className="table responsive">
+      <div className="tscroll">
+<table className="table responsive">
         <thead>
           <tr><th>ผู้จัดการ</th><th>ฝ่าย</th><th>งาน</th><th>เสี่ยงสูง</th><th>ยังไม่ทำ</th><th>ส่งรายงาน</th></tr>
         </thead>
@@ -23,6 +24,7 @@ export function ManagerSummary({ rows }: { rows: WeekView["managers"] }) {
           {rows.length === 0 && <tr><td colSpan={6} className="muted">ไม่มีข้อมูล</td></tr>}
         </tbody>
       </table>
+</div>
     </section>
   );
 }

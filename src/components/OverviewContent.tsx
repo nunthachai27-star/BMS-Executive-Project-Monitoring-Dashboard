@@ -14,6 +14,14 @@ export function EmptyState() {
   );
 }
 
+export type EmptyKind = "none" | "empty" | "nomatch";
+
+/** Which empty state to show: nothing at all in the week beats a filter that matched nothing. */
+export function emptyKind(totalUnfiltered: number, totalFiltered: number, filtered: boolean): EmptyKind {
+  if (totalFiltered > 0) return "none";
+  return totalUnfiltered === 0 || !filtered ? "empty" : "nomatch";
+}
+
 export function NoMatch({ href }: { href: string }) {
   return (
     <div className="card empty-state">
@@ -22,8 +30,20 @@ export function NoMatch({ href }: { href: string }) {
   );
 }
 
-export function OverviewContent({ view, filtered = false, clearHref = "/" }: { view: WeekView; filtered?: boolean; clearHref?: string }) {
-  if (view.works.length === 0) return filtered ? <NoMatch href={clearHref} /> : <EmptyState />;
+export function OverviewContent({
+  view,
+  filtered = false,
+  clearHref = "/",
+  unfilteredTotal,
+}: {
+  view: WeekView;
+  filtered?: boolean;
+  clearHref?: string;
+  unfilteredTotal?: number;
+}) {
+  const kind = emptyKind(unfilteredTotal ?? view.works.length, view.works.length, filtered);
+  if (kind === "empty") return <EmptyState />;
+  if (kind === "nomatch") return <NoMatch href={clearHref} />;
   return (
     <>
       <HealthKpiCards health={view.health} />

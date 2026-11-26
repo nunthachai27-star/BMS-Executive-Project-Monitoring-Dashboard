@@ -109,6 +109,7 @@ a:hover { text-decoration: underline; }
 .d-red { background: #dc2626; }
 .pbar { height: 8px; background: #e5e7eb; border-radius: 999px; overflow: hidden; min-width: 60px; }
 .pbar-fill { height: 100%; border-radius: 999px; background: #2563eb; }
+.tscroll { overflow-x: auto; }
 .prog-cell { display: flex; align-items: center; gap: 8px; }
 .prog-cell .pbar { flex: 1; }
 
@@ -140,6 +141,10 @@ a:hover { text-decoration: underline; }
 @media (max-width: 1199px) {
   .kpi5 { grid-template-columns: repeat(3, 1fr); }
   .ws-head, .ws-row { grid-template-columns: 110px 1fr 48px 210px; }
+}
+@media (min-width: 768px) and (max-width: 1199px) {
+  .ov-grid { grid-auto-flow: dense; }
+  .ov-grid > :nth-child(1), .ov-grid > :nth-child(3) { grid-column: 1 / -1; }
 }
 @media (max-width: 767px) {
   .shell { grid-template-columns: 1fr; }
