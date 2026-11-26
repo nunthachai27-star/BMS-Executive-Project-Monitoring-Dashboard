@@ -1,12 +1,6 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { signOut } from "@/auth";
 import { getPageUser } from "@/lib/pageUser";
-
-async function logout() {
-  "use server";
-  await signOut({ redirectTo: "/login" });
-}
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const user = await getPageUser();
@@ -22,11 +16,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
           <Link href="/profile">โปรไฟล์</Link>
         </nav>
         <span className="who">{user.displayName}</span>
-        <form action={logout}>
-          <button type="submit" className="linklike">
-            ออกจากระบบ
-          </button>
-        </form>
+        <a href="/logout">ออกจากระบบ</a>
       </header>
       <div className="page">{children}</div>
     </>

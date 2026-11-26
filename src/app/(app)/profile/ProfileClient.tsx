@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { signOut } from "next-auth/react";
 import { api } from "@/lib/clientApi";
 
 type Token = { id: number; label: string; lastUsedAt: string | null; revokedAt: string | null; createdAt: string };
@@ -170,7 +169,7 @@ function PasswordForm() {
       form.reset();
       setMsg({ ok: true, text: "เปลี่ยนรหัสผ่านแล้ว — Token ทั้งหมดถูกยกเลิก กำลังให้เข้าสู่ระบบใหม่..." });
       // The change invalidates every session (including this one).
-      setTimeout(() => void signOut({ callbackUrl: "/login" }), 1200);
+      window.location.href = "/logout";
     } catch (err) {
       setMsg({ ok: false, text: (err as Error).message });
     }

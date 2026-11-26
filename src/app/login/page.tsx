@@ -18,11 +18,16 @@ async function credentialsLogin(formData: FormData) {
 
 const field = { display: "block", width: "100%", boxSizing: "border-box", padding: 8 } as const;
 
-export default function LoginPage({ searchParams }: { searchParams: { error?: string } }) {
+export default function LoginPage({ searchParams }: { searchParams: { error?: string; expired?: string } }) {
   const error = searchParams?.error;
   return (
     <main style={{ maxWidth: 360, margin: "96px auto", padding: "0 16px" }}>
       <h1>เข้าสู่ระบบ</h1>
+      {searchParams?.expired && !error && (
+        <p role="status" style={{ color: "#92400e" }}>
+          เซสชันหมดอายุหรือบัญชีถูกเปลี่ยนแปลง กรุณาเข้าสู่ระบบใหม่
+        </p>
+      )}
       {error && (
         <p role="alert" style={{ color: "#b91c1c" }}>
           ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง

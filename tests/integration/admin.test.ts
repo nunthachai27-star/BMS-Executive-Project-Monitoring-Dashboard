@@ -5,13 +5,19 @@ vi.mock("@/auth", () => ({
   auth: vi.fn(async () => (sessionUser ? { user: { id: String(sessionUser.id), sessionVersion: sessionUser.sessionVersion } } : null)),
 }));
 
+const checkCalls = vi.hoisted(() => ({ n: 0 }));
+vi.mock("@/lib/credentials", async (orig) => {
+  const actual = await orig<typeof import("@/lib/credentials")>();
+  return { ...actual, checkPassword: (...a: Parameters<typeof actual.checkPassword>) => (checkCalls.n++, actual.checkPassword(...a)) };
+});
+
 import { readFileSync } from "node:fs";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { createToken, verifyToken } from "@/lib/tokens";
 import { requireUser } from "@/lib/session";
 import { POST as tokensPOST } from "@/app/api/tokens/route";
-import { resetFailures } from "@/lib/rateLimit";
+import { clearAttempts } from "@/lib/rateLimit";
 import { submitReport } from "@/server/ingest";
 import { GET as usersGET, POST as usersPOST, PATCH as usersPATCH } from "@/app/api/admin/users/route";
 import { GET as deptsGET, POST as deptsPOST, PATCH as deptsPATCH } from "@/app/api/admin/departments/route";
@@ -34,7 +40,7 @@ beforeEach(async () => {
   org = await seedOrg(prisma);
   bearerAdmin = (await createToken(org.admin.id, "t")).token;
   sessionUser = null;
-  resetFailures(`pwchange:${org.hf.id}`);
+  clearAttempts(`pwchange:${org.hf.id}`);
 });
 afterAll(async () => {
   await prisma.$disconnect();
@@ -237,6 +243,16 @@ describe("POST /api/profile/password", () => {
     const res = await post({ currentPassword: "oldpassword1", newPassword: "brandnewpass1" });
     expect(res.status).toBe(429);
     expect((await res.json()).error).toMatch(/[ก-๙]/);
+  });
+
+  it("10 concurrent wrong-password requests: at most 5 reach checkPassword, rest 429", async () => {
+    checkCalls.n = 0;
+    const rs = await Promise.all(
+      Array.from({ length: 10 }, () => post({ currentPassword: "wrong-wrong", newPassword: "brandnewpass1" })),
+    );
+    expect(checkCalls.n).toBeLessThanOrEqual(5);
+    expect(rs.filter((r) => r.status === 429).length).toBeGreaterThanOrEqual(5);
+    expect(rs.filter((r) => r.status === 403).length).toBeLessThanOrEqual(5);
   });
 
   it("success resets the failure counter", async () => {
