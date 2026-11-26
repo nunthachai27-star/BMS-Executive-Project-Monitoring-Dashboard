@@ -1,0 +1,130 @@
+import { describe, it, expect, beforeEach, afterAll, vi } from "vitest";
+
+vi.mock("@/auth", () => ({ auth: vi.fn(async () => null) }));
+
+import { readFileSync } from "node:fs";
+import { prisma } from "@/lib/prisma";
+import { submitReport } from "@/server/ingest";
+import type { AuthUser } from "@/lib/session";
+import { resetDb } from "./setup";
+
+const example = readFileSync("tests/fixtures/example.md", "utf8");
+const NOW = new Date("2026-11-27T03:00:00Z");
+
+let hf: AuthUser, dev: AuthUser, exec: AuthUser, admin: AuthUser;
+
+async function mk(
+  username: string,
+  role: "MANAGER" | "EXEC" | "ADMIN",
+  departmentId: number | null,
+): Promise<AuthUser> {
+  const u = await prisma.user.create({
+    data: { username, passwordHash: "x", displayName: username, role, departmentId },
+  });
+  return { id: u.id, username, role, departmentId };
+}
+
+function withDate(md: string, date: string) {
+  return md.replace(/^report_date: .*$/m, `report_date: ${date}`);
+}
+
+beforeEach(async () => {
+  await resetDb(prisma);
+  const d1 = await prisma.department.create({ data: { name: "Health Flow" } });
+  const d2 = await prisma.department.create({ data: { name: "BMS Development" } });
+  hf = await mk("mgr-hf", "MANAGER", d1.id);
+  dev = await mk("mgr-dev", "MANAGER", d2.id);
+  exec = await mk("exec", "EXEC", null);
+  admin = await mk("admin", "ADMIN", null);
+});
+afterAll(async () => {
+  await prisma.$disconnect();
+});
+
+describe("submitReport", () => {
+  it("accepts example as new work", async () => {
+    const r = await submitReport(example, hf, { dryRun: false, now: NOW });
+    expect(r.errors).toEqual([]);
+    expect(r.accepted).toBe(true);
+    expect(r.week).toBe("2026-W48");
+    expect(r.version).toBe(1);
+    expect(r.progress!.overall).toBe(49.9);
+    const w = await prisma.work.findUniqueOrThrow({ where: { workId: "HF-ATLAS-RAM" } });
+    expect(w.managerId).toBe(hf.id);
+    const rep = await prisma.report.findUniqueOrThrow({ where: { id: r.reportId! } });
+    expect(rep.isLatest).toBe(true);
+    expect(rep.reportDate.toISOString().slice(0, 10)).toBe("2026-11-26");
+  });
+
+  it("dry run writes nothing", async () => {
+    const r = await submitReport(example, hf, { dryRun: true, now: NOW });
+    expect(r.accepted).toBe(true);
+    expect(r.reportId).toBeNull();
+    expect(await prisma.report.count()).toBe(0);
+    expect(await prisma.work.count()).toBe(0);
+  });
+
+  it("resubmit same week bumps version", async () => {
+    await submitReport(example, hf, { dryRun: false, now: NOW });
+    const r = await submitReport(example, hf, { dryRun: false, now: NOW });
+    expect(r.version).toBe(2);
+    expect(await prisma.report.count({ where: { isLatest: true } })).toBe(1);
+    expect(await prisma.report.count()).toBe(2);
+  });
+
+  it("concurrent submits get distinct versions", async () => {
+    const rs = await Promise.all([
+      submitReport(example, hf, { dryRun: false, now: NOW }),
+      submitReport(example, hf, { dryRun: false, now: NOW }),
+    ]);
+    expect(rs.every((r) => r.accepted)).toBe(true);
+    expect(rs.map((r) => r.version).sort()).toEqual([1, 2]);
+    expect(await prisma.report.count({ where: { isLatest: true } })).toBe(1);
+  });
+
+  it("PROGRESS_UNCHANGED", async () => {
+    await submitReport(withDate(example, "2026-11-19"), hf, {
+      dryRun: false,
+      now: new Date("2026-11-20T03:00:00Z"),
+    });
+    const r = await submitReport(example, hf, { dryRun: false, now: NOW });
+    expect(r.accepted).toBe(true);
+    expect(r.warnings.map((w) => w.code)).toContain("PROGRESS_UNCHANGED");
+  });
+
+  it("rejects report older than previous week", async () => {
+    const now = new Date("2026-11-29T17:30:00Z"); // Mon 2026-11-30 in Bangkok -> W49
+    const old = await submitReport(withDate(example, "2026-11-16"), hf, { dryRun: false, now });
+    expect(old.accepted).toBe(false);
+    expect(old.errors.map((e) => e.code)).toContain("REPORT_TOO_OLD");
+    const prev = await submitReport(withDate(example, "2026-11-23"), hf, { dryRun: false, now });
+    expect(prev.accepted).toBe(true);
+    expect(prev.warnings.map((w) => w.code)).toContain("REPORT_DATE_PREVIOUS_WEEK");
+  });
+
+  it("FORBIDDEN", async () => {
+    await submitReport(example, hf, { dryRun: false, now: NOW });
+    const a = await submitReport(example, dev, { dryRun: false, now: NOW });
+    expect(a.accepted).toBe(false);
+    expect(a.errors.map((e) => e.code)).toContain("FORBIDDEN");
+    const b = await submitReport(example, exec, { dryRun: false, now: NOW });
+    expect(b.errors.map((e) => e.code)).toContain("FORBIDDEN");
+    const c = await submitReport(example, admin, { dryRun: false, now: NOW });
+    expect(c.accepted).toBe(true);
+    expect(c.version).toBe(2);
+  });
+
+  it("FORBIDDEN for new work in another department", async () => {
+    const r = await submitReport(example, dev, { dryRun: false, now: NOW });
+    expect(r.errors.map((e) => e.code)).toContain("FORBIDDEN");
+  });
+
+  it("DEPARTMENT_UNKNOWN", async () => {
+    const r = await submitReport(example.replace("department: Health Flow", "department: Marketing"), admin, {
+      dryRun: false,
+      now: NOW,
+    });
+    expect(r.accepted).toBe(false);
+    expect(r.errors.map((e) => e.code)).toContain("DEPARTMENT_UNKNOWN");
+  });
+});
