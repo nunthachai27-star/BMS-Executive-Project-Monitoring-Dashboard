@@ -1,3 +1,4 @@
+import type { ProgressResult } from "./phases";
 import type { RootContent } from "mdast";
 
 export const WORK_STATUSES = [
@@ -84,4 +85,79 @@ export interface TableRow {
   line: number;
   /** keys = header text lower-cased, trimmed */
   cells: Record<string, string>;
+}
+
+export interface NextAction {
+  text: string;
+  owner: string | null;
+  due: string | null;
+  done: boolean;
+  line: number;
+}
+
+export interface Summary {
+  problem: string;
+  solution: string;
+  result: string;
+  nextActions: NextAction[];
+}
+
+export type IssueStatus = "OPEN" | "BLOCKED" | "RESOLVED";
+export type DecisionStatus = "PENDING" | "DECIDED";
+
+export interface Issue {
+  id: string;
+  issue: string;
+  impact: Severity;
+  owner: string;
+  status: IssueStatus;
+  due: string | null;
+  line: number;
+}
+
+export interface Decision {
+  id: string;
+  topic: string;
+  options: string;
+  owner: string;
+  due: string | null;
+  status: DecisionStatus;
+  line: number;
+}
+
+export interface Testing {
+  total: number;
+  passed: number;
+  failed: number;
+  pending: number;
+  /** passed/(passed+failed)*100, null when the divisor is 0 */
+  passRate: number | null;
+  /** (passed+failed)/total*100, null when total is 0 */
+  executedRate: number | null;
+  notes: string[];
+}
+
+export interface ChangeLogEntry {
+  date: string;
+  version: string;
+  change: string;
+}
+
+export interface ParsedReport {
+  meta: Meta;
+  progress: ProgressResult;
+  summary: Summary;
+  issues: Issue[];
+  decisions: Decision[];
+  testing: Testing | null;
+  changeLog: ChangeLogEntry[];
+  extraSections: { heading: string; markdown: string }[];
+  preambleMarkdown: string;
+}
+
+export interface ParseResult {
+  /** null iff errors.length > 0 */
+  report: ParsedReport | null;
+  errors: Diagnostic[];
+  warnings: Diagnostic[];
 }

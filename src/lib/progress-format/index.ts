@@ -1,0 +1,97 @@
+import { parseFrontMatter } from "./frontmatter";
+import { normalise, splitSections } from "./markdown";
+import { computeProgress, type ProgressResult } from "./phases";
+import { parseChangeLog, parseDecisions, parseIssues, parseSummary, parseTesting } from "./sections";
+import type { Diagnostic, ParseResult } from "./types";
+
+export * from "./types";
+export type { PhaseResult } from "./phases";
+
+const KNOWN = ["phases", "tasks", "summary", "issues", "decisions", "testing", "change log"];
+
+interface Group {
+  line: number;
+  errors: Diagnostic[];
+  warnings: Diagnostic[];
+}
+
+export function parseProgressReport(markdown: string): ParseResult {
+  const src = normalise(markdown);
+  const fm = parseFrontMatter(src);
+  const { sections } = splitSections(fm.body, fm.bodyStartLine);
+  const groups: Group[] = [];
+  const missing: Diagnostic[] = [];
+
+  for (const [key, label] of [
+    ["phases", "Phases"],
+    ["tasks", "Tasks"],
+    ["summary", "Summary"],
+  ] as const) {
+    if (!sections.has(key)) {
+      missing.push({
+        line: null,
+        code: "SECTION_REQUIRED",
+        message: `ไม่พบหัวข้อ "## ${label}" ซึ่งเป็นหัวข้อบังคับ ให้เพิ่มหัวข้อนี้ตามแม่แบบ PROGRESS-TEMPLATE.md`,
+      });
+    }
+  }
+
+  const phases = sections.get("phases");
+  const tasks = sections.get("tasks");
+  let progress: ProgressResult | null = null;
+  if (phases && tasks) {
+    progress = computeProgress(phases, tasks);
+    groups.push({ line: Math.min(phases.line, tasks.line), errors: progress.errors, warnings: progress.warnings });
+  }
+
+  const summarySection = sections.get("summary");
+  const summary = summarySection ? parseSummary(summarySection) : null;
+  if (summary && summarySection) groups.push({ line: summarySection.line, ...summary });
+
+  const issuesSection = sections.get("issues");
+  const issues = issuesSection ? parseIssues(issuesSection) : null;
+  if (issues && issuesSection) groups.push({ line: issuesSection.line, ...issues });
+
+  const decisionsSection = sections.get("decisions");
+  const decisions = decisionsSection
+    ? parseDecisions(decisionsSection, fm.meta?.reportDate ?? null)
+    : null;
+  if (decisions && decisionsSection) groups.push({ line: decisionsSection.line, ...decisions });
+
+  const testingSection = sections.get("testing");
+  const testing = testingSection ? parseTesting(testingSection) : null;
+  if (testing && testingSection) groups.push({ line: testingSection.line, ...testing });
+
+  const logSection = sections.get("change log");
+  const changeLog = logSection ? parseChangeLog(logSection) : null;
+  if (changeLog && logSection) groups.push({ line: logSection.line, ...changeLog });
+
+  groups.sort((a, b) => a.line - b.line);
+  const errors = [...fm.errors, ...missing, ...groups.flatMap((g) => g.errors)];
+  const warnings = groups.flatMap((g) => g.warnings);
+
+  if (errors.length > 0 || !fm.meta || !progress || !summary) {
+    return { report: null, errors, warnings };
+  }
+
+  const firstH2 = /^## /m.exec(fm.body);
+  const preambleMarkdown = (firstH2 ? fm.body.slice(0, firstH2.index) : fm.body).trim();
+
+  return {
+    report: {
+      meta: fm.meta,
+      progress,
+      summary: summary.value,
+      issues: issues?.value ?? [],
+      decisions: decisions?.value ?? [],
+      testing: testing?.value ?? null,
+      changeLog: changeLog?.value ?? [],
+      extraSections: [...sections.values()]
+        .filter((s) => !KNOWN.includes(s.title))
+        .map((s) => ({ heading: s.heading, markdown: s.markdown })),
+      preambleMarkdown,
+    },
+    errors,
+    warnings,
+  };
+}
