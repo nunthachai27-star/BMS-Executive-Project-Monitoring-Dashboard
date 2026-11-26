@@ -1,0 +1,97 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  EXEC
+  MANAGER
+  ADMIN
+}
+
+model Department {
+  id     Int     @id @default(autoincrement())
+  name   String  @unique
+  active Boolean @default(true)
+  users  User[]
+  works  Work[]
+}
+
+model User {
+  id           Int         @id @default(autoincrement())
+  username     String      @unique
+  passwordHash String
+  displayName  String
+  role         Role
+  departmentId Int?
+  department   Department? @relation(fields: [departmentId], references: [id])
+  active       Boolean     @default(true)
+  lastLoginAt  DateTime?
+  tokens       ApiToken[]
+  managedWorks Work[]      @relation("WorkManager")
+  reports      Report[]
+}
+
+model ApiToken {
+  id         Int       @id @default(autoincrement())
+  userId     Int
+  user       User      @relation(fields: [userId], references: [id])
+  label      String
+  tokenHash  String    @unique
+  lastUsedAt DateTime?
+  revokedAt  DateTime?
+  createdAt  DateTime  @default(now())
+}
+
+model Work {
+  id           Int        @id @default(autoincrement())
+  workId       String     @unique
+  title        String
+  departmentId Int
+  department   Department @relation(fields: [departmentId], references: [id])
+  managerId    Int
+  manager      User       @relation("WorkManager", fields: [managerId], references: [id])
+  project      String?
+  ownerName    String
+  active       Boolean    @default(true)
+  createdAt    DateTime   @default(now())
+  reports      Report[]
+}
+
+model Report {
+  id                   Int      @id @default(autoincrement())
+  workRef              Int
+  work                 Work     @relation(fields: [workRef], references: [id])
+  weekKey              String
+  reportDate           DateTime @db.Date
+  version              Int
+  isLatest             Boolean
+  submittedById        Int
+  submittedBy          User     @relation(fields: [submittedById], references: [id])
+  submittedAt          DateTime @default(now())
+  rawMarkdown          String
+  formatVersion        String
+  status               String
+  risk                 String
+  startDate            DateTime @db.Date
+  dueDate              DateTime @db.Date
+  progressComputed     Float
+  progressDeclared     Float?
+  decisionPending      Int
+  openIssues           Int
+  maxOpenIssueImpact   String?
+  testTotal            Int?
+  testPassed           Int?
+  testFailed           Int?
+  testPending          Int?
+  parsed               Json
+  warnings             Json
+
+  @@unique([workRef, weekKey, version])
+  @@index([weekKey])
+  @@index([workRef, isLatest])
+}
