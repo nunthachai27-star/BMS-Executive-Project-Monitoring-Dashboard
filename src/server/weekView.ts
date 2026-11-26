@@ -401,11 +401,12 @@ export async function getWorkDetail(workId: string, now: Date = new Date()): Pro
 export async function getSubmissionGrid(
   weeks: string[],
   now: Date = new Date(),
-): Promise<{ workId: string; title: string; manager: string; cells: Record<string, "SUBMITTED" | "MISSING" | "CLOSED" | "NOT_YET"> }[]> {
+): Promise<{ workId: string; title: string; manager: string; departmentId: number; department: string; cells: Record<string, "SUBMITTED" | "MISSING" | "CLOSED" | "NOT_YET"> }[]> {
   const works = await prisma.work.findMany({
     where: { active: true },
     include: {
       manager: { select: { displayName: true } },
+      department: { select: { name: true } },
       reports: { where: { isLatest: true }, select: { weekKey: true, status: true } },
     },
     orderBy: { workId: "asc" },
@@ -423,6 +424,44 @@ export async function getSubmissionGrid(
       else if (latest.status === "DONE" || latest.status === "CANCELLED") cells[wk] = "CLOSED";
       else cells[wk] = "MISSING";
     }
-    return { workId: w.workId, title: w.title, manager: w.manager.displayName, cells };
+    return { workId: w.workId, title: w.title, manager: w.manager.displayName, departmentId: w.departmentId, department: w.department.name, cells };
   });
+}
+
+export interface ReportVersion {
+  reportId: number;
+  week: string;
+  version: number;
+  isLatest: boolean;
+  submittedAt: string;
+  parsed: ParsedReport;
+  warnings: Diagnostic[];
+  rawMarkdown: string;
+}
+
+/** One report of a work (latest when `reportId` is omitted); null when the work/report is missing or the report belongs to another work. */
+export async function getReportVersion(workId: string, reportId?: number): Promise<ReportVersion | null> {
+  const r = await prisma.report.findFirst({
+    where: reportId === undefined ? { work: { workId }, isLatest: true } : { id: reportId, work: { workId } },
+    orderBy: [{ weekKey: "desc" }, { version: "desc" }],
+    select: { id: true, weekKey: true, version: true, isLatest: true, submittedAt: true, parsed: true, warnings: true, rawMarkdown: true },
+  });
+  if (!r) return null;
+  return {
+    reportId: r.id,
+    week: r.weekKey,
+    version: r.version,
+    isLatest: r.isLatest,
+    submittedAt: r.submittedAt.toISOString(),
+    parsed: r.parsed as unknown as ParsedReport,
+    warnings: (r.warnings ?? []) as unknown as Diagnostic[],
+    rawMarkdown: r.rawMarkdown,
+  };
+}
+
+/** Parse a `?report=` value: positive int within Postgres Int range, else undefined. */
+export function parseReportParam(raw: string | null | undefined): number | undefined | "invalid" {
+  if (raw === null || raw === undefined || raw === "") return undefined;
+  const n = /^\d+$/.test(raw) ? Number(raw) : NaN;
+  return Number.isInteger(n) && n > 0 && n < 2 ** 31 ? n : "invalid";
 }
