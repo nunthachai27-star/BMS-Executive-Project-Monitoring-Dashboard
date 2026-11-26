@@ -54,3 +54,16 @@ export function formatWeekThai(key: string): string {
   const { year, week } = parseKey(key);
   return `สัปดาห์ที่ ${week} / ${year + 543}`;
 }
+
+/** Current week key followed by the previous (n - 1) weeks, newest first. */
+export function recentWeekKeys(now: Date, n: number): string[] {
+  const keys = [currentWeekKey(now)];
+  while (keys.length < n) keys.push(previousWeekKey(keys[keys.length - 1]));
+  return keys;
+}
+
+/** Valid ISO week key from user input, else the current week. */
+export function parseWeekParam(raw: string | undefined, now: Date): string {
+  const m = raw ? /^(\d{4})-W(\d{2})$/.exec(raw) : null;
+  return m && Number(m[2]) >= 1 && Number(m[2]) <= 53 ? raw! : currentWeekKey(now);
+}

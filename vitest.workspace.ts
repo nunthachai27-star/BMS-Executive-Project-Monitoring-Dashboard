@@ -6,7 +6,7 @@ export default defineWorkspace([
     extends: "./vitest.config.ts",
     test: {
       name: "unit",
-      include: ["tests/unit/**/*.test.ts"],
+      include: ["tests/unit/**/*.test.{ts,tsx}"],
     },
   },
   {
