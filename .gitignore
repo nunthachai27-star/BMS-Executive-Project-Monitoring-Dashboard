@@ -4,3 +4,4 @@ node_modules
 *.tsbuildinfo
 .superpowers/
 next-env.d.ts
+public/templates/

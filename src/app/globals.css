@@ -175,3 +175,9 @@ a:hover { text-decoration: underline; }
   body { background: #fff; }
   .card { box-shadow: none; break-inside: avoid; }
 }
+
+/* rendered markdown (/format) */
+.md-doc { line-height: 1.7; }
+.md-doc pre { background: #0f172a; color: #e2e8f0; padding: 12px; border-radius: 8px; overflow-x: auto; }
+.md-doc code { background: #f1f5f9; padding: 1px 5px; border-radius: 4px; font-size: 0.9em; }
+.md-doc pre code { background: transparent; padding: 0; }
