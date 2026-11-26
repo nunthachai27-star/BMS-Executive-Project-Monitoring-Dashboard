@@ -1,9 +1,9 @@
 import { execSync } from "node:child_process";
 import { PrismaClient } from "@prisma/client";
 
-export const TEST_DATABASE_URL =
-  process.env.TEST_DATABASE_URL ??
-  "postgresql://bmsprog_test:bmsprog_test@127.0.0.1:5434/bmsprog_test";
+import { TEST_DATABASE_URL } from "./test-db-url";
+
+export { TEST_DATABASE_URL };
 
 // vitest globalSetup: push the schema to a fresh test database.
 export default function setup() {
