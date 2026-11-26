@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  DEPT_STATUS_LABEL_TH, RISK_COLOR, STATUS_LABEL_TH, decisionRequired, departmentStatus, displayRisk, displayStatus, kpiBucket,
+  DEPT_STATUS_LABEL_TH, RISK_COLOR, STATUS_LABEL_TH, decisionRequired, departmentStatus, displayRisk, displayStatus, kpiBucket, workHealth, HEALTH_LABEL,
 } from "@/lib/rules";
 
 const w = (o: Partial<Parameters<typeof departmentStatus>[0][number]> = {}) => ({
@@ -44,5 +44,25 @@ describe("rules", () => {
     expect(STATUS_LABEL_TH.LATE).toBe("ล่าช้า");
     expect(DEPT_STATUS_LABEL_TH.URGENT).toBe("ต้องเร่งรัด");
     expect(RISK_COLOR.CRITICAL).toBe("#dc2626");
+  });
+  it("workHealth", () => {
+    const h = (o: Partial<Parameters<typeof workHealth>[0]> = {}) =>
+      workHealth({ bucket: "IN_PROGRESS", status: "IN_PROGRESS", risk: "LOW", blockedIssues: 0, ...o });
+    expect(h({ bucket: "EXCLUDED", status: "CANCELLED", blockedIssues: 2 })).toBe("EXCLUDED");
+    expect(h({ bucket: "DONE", status: "DONE", risk: "CRITICAL", blockedIssues: 1 })).toBe("DONE");
+    expect(h({ blockedIssues: 1 })).toBe("BLOCKED");
+    expect(h({ status: "WAITING_INFO", bucket: "IN_PROGRESS" })).toBe("BLOCKED");
+    expect(h({ bucket: "LATE", status: "LATE", blockedIssues: 1 })).toBe("BLOCKED");
+    expect(h({ risk: "HIGH" })).toBe("AT_RISK");
+    expect(h({ risk: "CRITICAL" })).toBe("AT_RISK");
+    expect(h({ bucket: "LATE", status: "LATE" })).toBe("AT_RISK");
+    expect(h({ bucket: "WAITING_DECISION", status: "WAITING_DECISION" })).toBe("AT_RISK");
+    expect(h({ bucket: "NOT_STARTED", status: "NOT_STARTED", risk: "HIGH" })).toBe("AT_RISK");
+    expect(h({ bucket: "NOT_STARTED", status: "NOT_STARTED" })).toBe("NOT_STARTED");
+    expect(h()).toBe("ON_TRACK");
+    expect(h({ risk: "MEDIUM" })).toBe("ON_TRACK");
+    expect(HEALTH_LABEL).toEqual({
+      DONE: "Done", ON_TRACK: "On Track", AT_RISK: "At Risk", BLOCKED: "Blocked", NOT_STARTED: "Not Started", EXCLUDED: "ยกเลิก",
+    });
   });
 });

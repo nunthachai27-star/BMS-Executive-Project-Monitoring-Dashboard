@@ -99,4 +99,64 @@ describe("parseProgressReport", () => {
     const r = parseProgressReport(example + "\n## Risks\n\n- อาจล่าช้า\n");
     expect(r.report!.extraSections).toEqual([{ heading: "Risks", markdown: "## Risks\n\n- อาจล่าช้า" }]);
   });
+
+  describe("format extensions", () => {
+    it("parses optional fields from example", () => {
+      const r = parseProgressReport(example);
+      expect(r.errors).toEqual([]);
+      expect(r.warnings.length).toBe(3);
+      const rep = r.report!;
+      expect(rep.progress.overall).toBeCloseTo(49.907, 2);
+      expect(rep.meta.workstream).toBe("Product Development");
+      const dev = rep.progress.phases.find((p) => p.name === "Development")!;
+      expect(dev.start).toBe("2026-11-08");
+      expect(dev.end).toBe("2026-12-04");
+      const f02 = dev.modules.find((m) => m.name === "F02 Alert Engine")!;
+      expect(f02).toMatchObject({ status: "AT_RISK", statusExplicit: true });
+      expect(dev.modules.find((m) => m.name === "API")).toMatchObject({ status: "IN_PROGRESS", statusExplicit: false });
+      expect(rep.thisWeek.length).toBe(5);
+      expect(rep.thisWeek.filter((i) => i.done).length).toBe(2);
+      expect(rep.nextWeek.length).toBe(4);
+      expect(rep.releaseReadiness!.percent).toBeCloseTo(25);
+      expect(rep.releaseReadiness!.items.length).toBe(12);
+      expect(rep.testing!.passRateOfTotal).toBe(52.5);
+    });
+
+    it("defaults when fields are absent", () => {
+      const rep = parseProgressReport(template).report!;
+      expect(rep.meta.workstream).toBeNull();
+      expect(rep.thisWeek).toEqual([]);
+      expect(rep.nextWeek).toEqual([]);
+      expect(rep.releaseReadiness).toBeNull();
+      expect(rep.progress.phases[0].start).toBeNull();
+      expect(rep.progress.phases[0].end).toBeNull();
+    });
+
+    it("rejects unknown ALL-CAPS module status", () => {
+      const r = parseProgressReport(example.replace("#### API", "#### F09 X — URGENT"));
+      expect(codes(r.errors)).toContain("ENUM_INVALID");
+      expect(r.errors.find((e) => e.code === "ENUM_INVALID")!.line).toBeGreaterThan(1);
+    });
+
+    it("keeps lower-case tail in the name", () => {
+      const r = parseProgressReport(example.replace("#### API", "#### F10 Pre — post\n- [ ] x"));
+      expect(r.errors).toEqual([]);
+      const m = r.report!.progress.phases.find((p) => p.name === "Development")!.modules.find((x) => x.name === "F10 Pre — post")!;
+      expect(m.statusExplicit).toBe(false);
+      expect(m.status).toBe("IN_PROGRESS");
+    });
+
+    it("accepts lower-case known status", () => {
+      const r = parseProgressReport(example.replace("#### API", "#### F10 Pre — blocked"));
+      const m = r.report!.progress.phases.find((p) => p.name === "Development")!.modules.find((x) => x.name === "F10 Pre")!;
+      expect(m).toMatchObject({ status: "BLOCKED", statusExplicit: true });
+    });
+
+    it("flags End before Start and bad dates", () => {
+      const r = parseProgressReport(example.replace("| 2026-11-08 | 2026-12-04 |", "| 2026-12-08 | 2026-12-04 |"));
+      expect(codes(r.errors)).toContain("DATE_ORDER");
+      const r2 = parseProgressReport(example.replace("| 2026-11-08 | 2026-12-04 |", "| 2026-13-08 | 2026-12-04 |"));
+      expect(codes(r2.errors)).toContain("DATE_INVALID");
+    });
+  });
 });

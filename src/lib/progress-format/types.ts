@@ -12,6 +12,15 @@ export const WORK_STATUSES = [
 ] as const;
 export type WorkStatus = (typeof WORK_STATUSES)[number];
 
+export const MODULE_STATUSES = ["NOT_STARTED", "IN_PROGRESS", "ON_TRACK", "AT_RISK", "BLOCKED", "DONE"] as const;
+export type ModuleStatus = (typeof MODULE_STATUSES)[number];
+
+export interface ChecklistItem {
+  text: string;
+  done: boolean;
+  line: number;
+}
+
 export const SEVERITIES = ["LOW", "MEDIUM", "HIGH", "CRITICAL"] as const;
 export type Severity = (typeof SEVERITIES)[number];
 
@@ -61,6 +70,7 @@ export interface Meta {
   title: string;
   department: string;
   project: string | null;
+  workstream: string | null;
   owner: string;
   coOwners: string[];
   reportDate: string;
@@ -135,6 +145,8 @@ export interface Testing {
   pending: number;
   /** passed/(passed+failed)*100, null when the divisor is 0 */
   passRate: number | null;
+  /** passed/total*100, null when total is 0 */
+  passRateOfTotal: number | null;
   /** (passed+failed)/total*100, null when total is 0 */
   executedRate: number | null;
   notes: string[];
@@ -154,6 +166,9 @@ export interface ParsedReport {
   decisions: Decision[];
   testing: Testing | null;
   changeLog: ChangeLogEntry[];
+  thisWeek: ChecklistItem[];
+  nextWeek: ChecklistItem[];
+  releaseReadiness: { items: ChecklistItem[]; percent: number | null } | null;
   extraSections: { heading: string; markdown: string }[];
   preambleMarkdown: string;
 }

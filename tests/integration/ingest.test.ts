@@ -56,6 +56,16 @@ describe("submitReport", () => {
     expect(rep.reportDate.toISOString().slice(0, 10)).toBe("2026-11-26");
   });
 
+  it("stores workstream and blockedIssues", async () => {
+    const r = await submitReport(example, hf, { dryRun: false, now: NOW });
+    const w = await prisma.work.findUniqueOrThrow({ where: { workId: "HF-ATLAS-RAM" } });
+    expect(w.workstream).toBe("Product Development");
+    const rep = await prisma.report.findUniqueOrThrow({ where: { id: r.reportId! } });
+    expect(rep.blockedIssues).toBe(1);
+    await submitReport(example.replace("workstream: Product Development", "workstream: Marketing"), hf, { dryRun: false, now: NOW });
+    expect((await prisma.work.findUniqueOrThrow({ where: { workId: "HF-ATLAS-RAM" } })).workstream).toBe("Marketing");
+  });
+
   it("dry run writes nothing", async () => {
     const r = await submitReport(example, hf, { dryRun: true, now: NOW });
     expect(r.accepted).toBe(true);

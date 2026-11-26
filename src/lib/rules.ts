@@ -34,6 +34,26 @@ export function kpiBucket(s: DisplayStatus): KpiBucket {
   }
 }
 
+export type Health = "DONE" | "ON_TRACK" | "AT_RISK" | "BLOCKED" | "NOT_STARTED" | "EXCLUDED";
+
+export function workHealth(r: { bucket: KpiBucket; status: DisplayStatus; risk: Severity; blockedIssues: number }): Health {
+  if (r.bucket === "EXCLUDED") return "EXCLUDED";
+  if (r.bucket === "DONE") return "DONE";
+  if (r.blockedIssues > 0 || r.status === "WAITING_INFO") return "BLOCKED";
+  if (r.risk === "HIGH" || r.risk === "CRITICAL" || r.status === "LATE" || r.status === "WAITING_DECISION") return "AT_RISK";
+  if (r.bucket === "NOT_STARTED") return "NOT_STARTED";
+  return "ON_TRACK";
+}
+
+export const HEALTH_LABEL: Record<Health, string> = {
+  DONE: "Done",
+  ON_TRACK: "On Track",
+  AT_RISK: "At Risk",
+  BLOCKED: "Blocked",
+  NOT_STARTED: "Not Started",
+  EXCLUDED: "ยกเลิก",
+};
+
 export function departmentStatus(
   works: { risk: Severity; status: DisplayStatus; decisionRequired: boolean; submittedThisWeek: boolean }[],
 ): DeptStatus {

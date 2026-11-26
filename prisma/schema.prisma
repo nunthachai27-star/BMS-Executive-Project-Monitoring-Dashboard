@@ -57,6 +57,7 @@ model Work {
   managerId    Int
   manager      User       @relation("WorkManager", fields: [managerId], references: [id])
   project      String?
+  workstream   String?
   ownerName    String
   active       Boolean    @default(true)
   createdAt    DateTime   @default(now())
@@ -84,6 +85,7 @@ model Report {
   progressDeclared     Float?
   decisionPending      Int
   openIssues           Int
+  blockedIssues        Int      @default(0)
   maxOpenIssueImpact   String?
   testTotal            Int?
   testPassed           Int?

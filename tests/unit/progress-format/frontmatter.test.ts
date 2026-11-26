@@ -22,7 +22,7 @@ describe("parseFrontMatter", () => {
     expect(meta!.coOwners).toEqual(["HealthFlow Dev"]);
     expect(meta!.dueDate).toBe("2026-12-20");
     expect(meta!.reportDate).toBe("2026-11-26");
-    expect(bodyStartLine).toBe(16);
+    expect(bodyStartLine).toBe(17);
   });
 
   it("defaults optional fields", () => {

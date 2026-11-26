@@ -38,6 +38,67 @@ afterAll(async () => {
   await prisma.$disconnect();
 });
 
+describe("health / workstream aggregation", () => {
+  const NOW = new Date("2026-11-27T03:00:00Z"); // W48
+  it("aggregates health, workstreams and decisions over counted rows", async () => {
+    await submit(org.hf, { workId: "A-1", reportDate: D48, workstream: "Product Development", blockedIssue: true });
+    await submit(org.hf, { workId: "A-2", reportDate: D48, workstream: "Product Development", status: "DONE", done: 4 });
+    await submit(org.hf, { workId: "A-3", reportDate: D48, workstream: "Implementation", risk: "HIGH", done: 2 });
+    await submit(org.hf, { workId: "A-4", reportDate: D48, status: "NOT_STARTED", done: 0 });
+    await submit(org.hf, { workId: "A-5", reportDate: D48, status: "CANCELLED", workstream: "Marketing" });
+    await submit(org.hf, { workId: "A-6", reportDate: D48, workstream: "Implementation", dueDate: "2026-11-01" });
+    const v = await getWeekView("2026-W48", {}, NOW);
+    const by = (id: string) => v.works.find((w) => w.workId === id)!;
+    expect(by("A-1")).toMatchObject({ health: "BLOCKED", blockedIssues: 1, workstream: "Product Development" });
+    expect(by("A-2").health).toBe("DONE");
+    expect(by("A-3").health).toBe("AT_RISK");
+    expect(by("A-4")).toMatchObject({ health: "NOT_STARTED", workstream: "อื่น ๆ" });
+    expect(by("A-5").health).toBe("EXCLUDED");
+    expect(by("A-6").health).toBe("AT_RISK");
+    expect(v.kpi.total).toBe(5);
+    expect(v.health).toEqual({ total: 5, done: 1, onTrack: 0, atRisk: 2, blocked: 1, notStarted: 1 });
+    const h = v.health;
+    expect(h.done + h.onTrack + h.atRisk + h.blocked + h.notStarted).toBe(h.total);
+    expect(v.byWorkstream.reduce((a, w) => a + w.total, 0)).toBe(v.kpi.total);
+    expect(v.byWorkstream.map((w) => w.name)).toEqual(["Implementation", "Product Development", "อื่น ๆ"]);
+    const impl = v.byWorkstream[0];
+    expect(impl).toMatchObject({ total: 2, done: 0, normal: 0, risk: 1, late: 1, avgProgress: 37.5 });
+    expect(v.byWorkstream[1]).toMatchObject({ total: 2, done: 1, risk: 1, avgProgress: 62.5 });
+    expect(v.byWorkstream[2]).toMatchObject({ total: 1, normal: 1 });
+  });
+
+  it("lists pending decisions, overdue first", async () => {
+    await submit(org.hf, { workId: "A-1", reportDate: D48, decisions: [{ id: "DEC-002", status: "PENDING" }, { id: "DEC-003", status: "DECIDED" }] });
+    const v = await getWeekView("2026-W48", {}, NOW);
+    expect(v.decisions).toEqual([
+      { workId: "A-1", title: "Work A-1", id: "DEC-002", topic: "Topic DEC-002", options: "A / B", owner: "PO", due: "2026-12-31", overdue: false },
+    ]);
+    const late = await getWeekView("2027-W01", {}, new Date("2027-01-05T03:00:00Z"));
+    expect(late.decisions.map((d) => [d.id, d.overdue])).toEqual([["DEC-002", true]]);
+  });
+
+  it("filters by workstream", async () => {
+    await submit(org.hf, { workId: "A-1", reportDate: D48, workstream: "Marketing" });
+    await submit(org.hf, { workId: "A-2", reportDate: D48 });
+    const m = await getWeekView("2026-W48", { workstream: "Marketing" }, NOW);
+    expect(m.works.map((w) => w.workId)).toEqual(["A-1"]);
+    const other = await getWeekView("2026-W48", { workstream: "อื่น ๆ" }, NOW);
+    expect(other.works.map((w) => w.workId)).toEqual(["A-2"]);
+    const res = await dashboardGET(new Request("http://x/api/dashboard?week=2026-W48&workstream=Marketing", { headers: { authorization: `Bearer ${(await createToken(org.exec.id, "t")).token}` } }));
+    expect(res.status).toBe(200);
+    expect((await res.json()).works).toHaveLength(1);
+    const bad = await dashboardGET(new Request(`http://x/api/dashboard?workstream=${"x".repeat(101)}`, { headers: { authorization: `Bearer ${(await createToken(org.exec.id, "t2")).token}` } }));
+    expect(bad.status).toBe(400);
+  });
+
+  it("detail carries new parsed fields", async () => {
+    await submit(org.hf, { workId: "A-1", reportDate: D48 });
+    const d = await getWorkDetail("A-1", NOW);
+    expect(d!.latest.thisWeek).toEqual([]);
+    expect(d!.work.health).toBe("ON_TRACK");
+  });
+});
+
 describe("getWeekView", () => {
   it("carries forward last report", async () => {
     await submit(org.hf, { workId: "A-1", reportDate: D47 });

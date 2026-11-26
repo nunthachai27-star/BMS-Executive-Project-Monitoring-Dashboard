@@ -87,7 +87,7 @@ async function writeReport(
           const work = current
             ? await tx.work.update({
                 where: { id: current.id },
-                data: { title: meta.title, project: meta.project, ownerName: meta.owner },
+                data: { title: meta.title, project: meta.project, workstream: meta.workstream, ownerName: meta.owner },
               })
             : await tx.work.create({
                 data: {
@@ -96,6 +96,7 @@ async function writeReport(
                   departmentId,
                   managerId: user.id,
                   project: meta.project,
+                  workstream: meta.workstream,
                   ownerName: meta.owner,
                 },
               });
@@ -126,6 +127,7 @@ async function writeReport(
               progressDeclared: report.progress.declaredOverall,
               decisionPending: report.decisions.filter((d) => d.status === "PENDING").length,
               openIssues: openIssues.length,
+              blockedIssues: report.issues.filter((i) => i.status === "BLOCKED").length,
               maxOpenIssueImpact: maxImpact,
               testTotal: t?.total ?? null,
               testPassed: t?.passed ?? null,

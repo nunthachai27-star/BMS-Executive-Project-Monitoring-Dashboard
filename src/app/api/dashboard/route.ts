@@ -30,6 +30,11 @@ export const GET = withErrors(async (req: Request) => {
     department: intParam(q.get("department"), "department"),
     manager: intParam(q.get("manager"), "manager"),
   };
+  const workstream = q.get("workstream");
+  if (workstream) {
+    if (workstream.length > 100) throw new HttpError(400, "invalid workstream");
+    filters.workstream = workstream;
+  }
   const status = q.get("status");
   if (status) {
     if (!BUCKETS.includes(status)) throw new HttpError(400, "invalid status");

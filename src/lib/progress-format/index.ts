@@ -1,13 +1,13 @@
 import { parseFrontMatter } from "./frontmatter";
 import { normalise, splitSections } from "./markdown";
 import { computeProgress, type ProgressResult } from "./phases";
-import { parseChangeLog, parseDecisions, parseIssues, parseSummary, parseTesting } from "./sections";
+import { parseChangeLog, parseChecklist, parseDecisions, parseIssues, parseSummary, parseTesting } from "./sections";
 import type { Diagnostic, ParseResult } from "./types";
 
 export * from "./types";
 export type { PhaseResult } from "./phases";
 
-const KNOWN = ["phases", "tasks", "summary", "issues", "decisions", "testing", "change log"];
+const KNOWN = ["phases", "tasks", "summary", "issues", "decisions", "testing", "change log", "this week", "next week", "release readiness"];
 
 interface Group {
   line: number;
@@ -66,6 +66,13 @@ export function parseProgressReport(markdown: string): ParseResult {
   const changeLog = logSection ? parseChangeLog(logSection) : null;
   if (changeLog && logSection) groups.push({ line: logSection.line, ...changeLog });
 
+  const thisWeekSec = sections.get("this week");
+  const nextWeekSec = sections.get("next week");
+  const releaseSec = sections.get("release readiness");
+  const thisWeek = thisWeekSec ? parseChecklist(thisWeekSec) : [];
+  const nextWeek = nextWeekSec ? parseChecklist(nextWeekSec) : [];
+  const releaseItems = releaseSec ? parseChecklist(releaseSec) : null;
+
   groups.sort((a, b) => a.line - b.line);
   const errors = [...fm.errors, ...missing, ...groups.flatMap((g) => g.errors)];
   const warnings = groups.flatMap((g) => g.warnings);
@@ -86,6 +93,17 @@ export function parseProgressReport(markdown: string): ParseResult {
       decisions: decisions?.value ?? [],
       testing: testing?.value ?? null,
       changeLog: changeLog?.value ?? [],
+      thisWeek,
+      nextWeek,
+      releaseReadiness: releaseItems
+        ? {
+            items: releaseItems,
+            percent:
+              releaseItems.length > 0
+                ? (releaseItems.filter((i) => i.done).length * 100) / releaseItems.length
+                : null,
+          }
+        : null,
       extraSections: [...sections.values()]
         .filter((s) => !KNOWN.includes(s.title))
         .map((s) => ({ heading: s.heading, markdown: s.markdown })),

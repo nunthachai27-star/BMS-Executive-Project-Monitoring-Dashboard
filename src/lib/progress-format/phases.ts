@@ -1,4 +1,4 @@
-import type { Diagnostic, Section } from "./types";
+import { MODULE_STATUSES, type Diagnostic, type ModuleStatus, type Section } from "./types";
 import { nodeText, readTable } from "./markdown";
 
 export interface PhaseResult {
@@ -11,7 +11,18 @@ export interface PhaseResult {
   computed: number;
   /** true when the phase has no tasks and the declared value is used */
   selfAssessed: boolean;
-  modules: { name: string | null; total: number; done: number }[];
+  /** YYYY-MM-DD from the optional Start column */
+  start: string | null;
+  /** YYYY-MM-DD from the optional End column */
+  end: string | null;
+  modules: {
+    name: string | null;
+    total: number;
+    done: number;
+    status: ModuleStatus;
+    /** true when the heading carried an explicit " — STATUS" suffix */
+    statusExplicit: boolean;
+  }[];
   line: number;
 }
 
@@ -25,6 +36,66 @@ export interface ProgressResult {
 }
 
 const MISMATCH_THRESHOLD = 10;
+
+function isRealDate(s: string): boolean {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+  if (!m) return false;
+  const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+  return d.getUTCFullYear() === +m[1] && d.getUTCMonth() === +m[2] - 1 && d.getUTCDate() === +m[3];
+}
+
+const MODULE_SEP = " — ";
+
+function isAllCapsToken(t: string): boolean {
+  let letter = false;
+  for (const c of t) {
+    if (c >= "A" && c <= "Z") letter = true;
+    else if (!((c >= "0" && c <= "9") || c === "_")) return false;
+  }
+  return letter;
+}
+
+/** Split "Name — STATUS" on the last em-dash; the tail must be a MODULE_STATUSES value (case-insensitive). */
+function splitModuleHeading(
+  text: string,
+  line: number | null,
+  errors: Diagnostic[],
+): { name: string; status: ModuleStatus | null } {
+  const at = text.lastIndexOf(MODULE_SEP);
+  if (at < 0) return { name: text, status: null };
+  const tail = text.slice(at + MODULE_SEP.length).trim();
+  const known = MODULE_STATUSES.find((m) => m === tail.toUpperCase());
+  if (known) return { name: text.slice(0, at).trim(), status: known };
+  if (isAllCapsToken(tail)) {
+    errors.push({
+      line,
+      code: "ENUM_INVALID",
+      message: `สถานะโมดูล "${tail}" ในหัวข้อ "#### ${text}" ไม่ถูกต้อง ต้องเป็นหนึ่งใน ${MODULE_STATUSES.join(", ")} หรือเอาส่วน " — ${tail}" ออก`,
+    });
+    return { name: text.slice(0, at).trim(), status: null };
+  }
+  return { name: text, status: null };
+}
+
+function readDateCell(
+  raw: string | undefined,
+  column: string,
+  phase: string,
+  line: number,
+  errors: Diagnostic[],
+): string | null {
+  const v = (raw ?? "").trim();
+  if (v === "") return null;
+  if (!isRealDate(v)) {
+    errors.push({
+      line,
+      code: "DATE_INVALID",
+      message: `วันที่ ${column} ของ Phase "${phase}" ต้องเป็นรูปแบบ YYYY-MM-DD (ค.ศ.) หรือเว้นว่าง (ค่าที่พบ: "${v}")`,
+    });
+    return null;
+  }
+  return v;
+}
 
 function key(name: string): string {
   return name.trim().replace(/\s+/g, " ").toLowerCase();
@@ -94,9 +165,18 @@ export function computeProgress(phasesSection: Section, tasksSection: Section): 
       done: 0,
       computed: 0,
       selfAssessed: false,
+      start: readDateCell(row.cells["start"], "Start", name, row.line, errors),
+      end: readDateCell(row.cells["end"], "End", name, row.line, errors),
       modules: [],
       line: row.line,
     };
+    if (p.start && p.end && p.end < p.start) {
+      errors.push({
+        line: row.line,
+        code: "DATE_ORDER",
+        message: `Phase "${name}" มี End (${p.end}) ก่อน Start (${p.start}) ให้แก้วันที่ให้ถูกลำดับ`,
+      });
+    }
     phases.push(p);
     byKey.set(key(name), p);
   }
@@ -116,6 +196,7 @@ export function computeProgress(phasesSection: Section, tasksSection: Section): 
   let currentPhase: PhaseResult | null = null;
   let inUnknownPhase = false;
   let moduleName: string | null = null;
+  let moduleStatus: ModuleStatus | null = null;
   let outside = 0;
   let outsideLine: number | null = null;
 
@@ -124,6 +205,7 @@ export function computeProgress(phasesSection: Section, tasksSection: Section): 
       const name = nodeText(node).trim().replace(/\s+/g, " ");
       currentPhase = byKey.get(key(name)) ?? null;
       moduleName = null;
+      moduleStatus = null;
       inUnknownPhase = currentPhase === null;
       if (inUnknownPhase) {
         errors.push({
@@ -135,7 +217,13 @@ export function computeProgress(phasesSection: Section, tasksSection: Section): 
       continue;
     }
     if (node.type === "heading" && node.depth === 4) {
-      moduleName = nodeText(node).trim().replace(/\s+/g, " ");
+      const split = splitModuleHeading(
+        nodeText(node).trim().replace(/\s+/g, " "),
+        node.position?.start.line ?? null,
+        errors,
+      );
+      moduleName = split.name;
+      moduleStatus = split.status;
       continue;
     }
     if (inUnknownPhase) continue;
@@ -148,7 +236,13 @@ export function computeProgress(phasesSection: Section, tasksSection: Section): 
     }
     let mod = currentPhase.modules.find((m) => m.name === moduleName);
     if (!mod) {
-      mod = { name: moduleName, total: 0, done: 0 };
+      mod = {
+        name: moduleName,
+        total: 0,
+        done: 0,
+        status: moduleStatus ?? "IN_PROGRESS",
+        statusExplicit: moduleStatus !== null,
+      };
       currentPhase.modules.push(mod);
     }
     for (const c of checks) {
@@ -167,6 +261,12 @@ export function computeProgress(phasesSection: Section, tasksSection: Section): 
       code: "TASK_OUTSIDE_PHASE",
       message: `พบ checkbox ${outside} รายการที่อยู่นอก Phase ใด ๆ ระบบไม่นับรายการเหล่านี้ ให้ย้ายไปไว้ใต้หัวข้อ ### ชื่อ Phase`,
     });
+  }
+
+  for (const p of phases) {
+    for (const m of p.modules) {
+      if (!m.statusExplicit) m.status = m.done === m.total ? "DONE" : m.done === 0 ? "NOT_STARTED" : "IN_PROGRESS";
+    }
   }
 
   // Compute

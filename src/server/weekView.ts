@@ -6,6 +6,8 @@ import {
   displayRisk,
   displayStatus,
   kpiBucket,
+  workHealth,
+  type Health,
   type DeptStatus,
   type DisplayStatus,
   type KpiBucket,
@@ -16,7 +18,10 @@ export interface WeekFilters {
   department?: number;
   manager?: number;
   status?: KpiBucket;
+  workstream?: string;
 }
+
+export const OTHER_WORKSTREAM = "อื่น ๆ";
 
 export interface WorkRow {
   workId: string;
@@ -36,6 +41,9 @@ export interface WorkRow {
   impact: string | null;
   nextAction: string | null;
   problem: string;
+  workstream: string;
+  health: Health;
+  blockedIssues: number;
 }
 
 type Bucket = Exclude<KpiBucket, "EXCLUDED">;
@@ -80,6 +88,26 @@ export interface WeekView {
     reportedAll: boolean;
   }[];
   works: WorkRow[];
+  health: { total: number; done: number; onTrack: number; atRisk: number; blocked: number; notStarted: number };
+  byWorkstream: {
+    name: string;
+    total: number;
+    avgProgress: number;
+    done: number;
+    normal: number;
+    risk: number;
+    late: number;
+  }[];
+  decisions: {
+    workId: string;
+    title: string;
+    id: string;
+    topic: string;
+    options: string;
+    owner: string;
+    due: string | null;
+    overdue: boolean;
+  }[];
 }
 
 const RISK_ORDER: Record<Severity, number> = { CRITICAL: 0, HIGH: 1, MEDIUM: 2, LOW: 3 };
@@ -96,6 +124,7 @@ const reportSelect = {
   dueDate: true,
   progressComputed: true,
   decisionPending: true,
+  blockedIssues: true,
   maxOpenIssueImpact: true,
   parsed: true,
   warnings: true,
@@ -112,6 +141,7 @@ type WorkWith = {
   workId: string;
   title: string;
   ownerName: string;
+  workstream: string | null;
   department: { id: number; name: string };
   manager: { id: number; displayName: string };
 };
@@ -123,6 +153,7 @@ type ReportWith = {
   dueDate: Date;
   progressComputed: number;
   decisionPending: number;
+  blockedIssues: number;
   maxOpenIssueImpact: string | null;
   parsed: unknown;
 };
@@ -132,6 +163,8 @@ function toRow(work: WorkWith, r: ReportWith, week: string, today: string): Work
   const status = r.status as WorkStatus;
   const due = ymd(r.dueDate);
   const shown = displayStatus(status, due, today);
+  const bucket = kpiBucket(shown);
+  const risk = displayRisk(r.risk as Severity, r.maxOpenIssueImpact as Severity | null);
   return {
     workId: work.workId,
     title: work.title,
@@ -142,14 +175,17 @@ function toRow(work: WorkWith, r: ReportWith, week: string, today: string): Work
     reportWeek: r.weekKey,
     submittedThisWeek: r.weekKey === week,
     status: shown,
-    bucket: kpiBucket(shown),
-    risk: displayRisk(r.risk as Severity, r.maxOpenIssueImpact as Severity | null),
+    bucket,
+    risk,
     decisionRequired: decisionRequired(status, r.decisionPending),
     progress: round1(r.progressComputed),
     dueDate: due,
     impact: parsed?.meta?.impact ?? null,
     nextAction: parsed?.summary?.nextActions?.find((a) => !a.done)?.text ?? null,
     problem: parsed?.summary?.problem ?? "",
+    workstream: work.workstream ?? OTHER_WORKSTREAM,
+    health: workHealth({ bucket, status: shown, risk, blockedIssues: r.blockedIssues }),
+    blockedIssues: r.blockedIssues,
   };
 }
 
@@ -164,6 +200,9 @@ export async function getWeekView(week: string, filters: WeekFilters, now: Date)
       active: true,
       ...(filters.department !== undefined ? { departmentId: filters.department } : {}),
       ...(filters.manager !== undefined ? { managerId: filters.manager } : {}),
+      ...(filters.workstream !== undefined
+        ? { workstream: filters.workstream === OTHER_WORKSTREAM ? null : filters.workstream }
+        : {}),
     },
     include: {
       ...workInclude,
@@ -172,12 +211,12 @@ export async function getWeekView(week: string, filters: WeekFilters, now: Date)
     orderBy: { workId: "asc" },
   });
 
-  const picked: { row: WorkRow; submittedAt: Date; managerDept: string | null }[] = [];
+  const picked: { row: WorkRow; parsed: ParsedReport | undefined; submittedAt: Date; managerDept: string | null }[] = [];
   for (const w of works) {
     const r = w.reports[0];
     if (!r) continue;
     if ((r.status === "DONE" || r.status === "CANCELLED") && r.weekKey < week) continue;
-    picked.push({ row: toRow(w, r, week, today), submittedAt: r.submittedAt, managerDept: w.manager.department?.name ?? null });
+    picked.push({ row: toRow(w, r, week, today), parsed: r.parsed as unknown as ParsedReport | undefined, submittedAt: r.submittedAt, managerDept: w.manager.department?.name ?? null });
   }
 
   const shown = filters.status ? picked.filter((p) => p.row.bucket === filters.status) : picked;
@@ -203,6 +242,56 @@ export async function getWeekView(week: string, filters: WeekFilters, now: Date)
     managersNotSubmitted: new Set(notSubmitted.map((r) => r.manager.id)).size,
     worksNotSubmitted: notSubmitted.length,
   };
+
+  const health = { total: counted.length, done: 0, onTrack: 0, atRisk: 0, blocked: 0, notStarted: 0 };
+  const wsMap = new Map<string, { rows: WorkRow[] }>();
+  for (const r of counted) {
+    if (r.health === "DONE") health.done++;
+    else if (r.health === "ON_TRACK") health.onTrack++;
+    else if (r.health === "AT_RISK") health.atRisk++;
+    else if (r.health === "BLOCKED") health.blocked++;
+    else if (r.health === "NOT_STARTED") health.notStarted++;
+    const g = wsMap.get(r.workstream);
+    if (g) g.rows.push(r);
+    else wsMap.set(r.workstream, { rows: [r] });
+  }
+  const byWorkstream = [...wsMap.entries()]
+    .map(([name, { rows: ws }]) => ({
+      name,
+      total: ws.length,
+      avgProgress: round1(ws.reduce((a, r) => a + r.progress, 0) / ws.length),
+      done: ws.filter((r) => r.bucket === "DONE").length,
+      normal: ws.filter((r) => r.bucket !== "DONE" && r.bucket !== "LATE" && (r.health === "ON_TRACK" || r.health === "NOT_STARTED")).length,
+      risk: ws.filter((r) => r.bucket !== "DONE" && r.bucket !== "LATE" && (r.health === "AT_RISK" || r.health === "BLOCKED")).length,
+      late: ws.filter((r) => r.bucket === "LATE").length,
+    }))
+    .sort((a, b) => (a.name === OTHER_WORKSTREAM ? 1 : 0) - (b.name === OTHER_WORKSTREAM ? 1 : 0) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+
+  const decisions: WeekView["decisions"] = [];
+  for (const p of shown) {
+    const r = p.row;
+    if (r.bucket === "EXCLUDED") continue;
+    for (const d of p.parsed?.decisions ?? []) {
+      if (d.status !== "PENDING") continue;
+      decisions.push({
+        workId: r.workId,
+        title: r.title,
+        id: d.id,
+        topic: d.topic,
+        options: d.options,
+        owner: d.owner,
+        due: d.due,
+        overdue: d.due !== null && d.due < today,
+      });
+    }
+  }
+  decisions.sort(
+    (a, b) =>
+      Number(b.overdue) - Number(a.overdue) ||
+      (a.due ?? "9999").localeCompare(b.due ?? "9999") ||
+      a.workId.localeCompare(b.workId) ||
+      a.id.localeCompare(b.id),
+  );
 
   const deptWhere = await prisma.department.findMany({
     where: {
@@ -271,6 +360,9 @@ export async function getWeekView(week: string, filters: WeekFilters, now: Date)
     attention,
     managers,
     works: rows,
+    health,
+    byWorkstream,
+    decisions,
   };
 }
 

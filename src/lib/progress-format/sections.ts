@@ -3,6 +3,7 @@ import { nodeText, readTable } from "./markdown";
 import {
   SEVERITIES,
   type ChangeLogEntry,
+  type ChecklistItem,
   type Decision,
   type DecisionStatus,
   type Diagnostic,
@@ -37,7 +38,7 @@ function isRealDate(s: string): boolean {
 const isWs = (c: string | undefined): boolean => c !== undefined && c.trim() === "";
 
 /** Hand-parsed `- [ ] text` list item (no regex backtracking). Input must be trimmed. */
-function parseListItem(t: string): { done: boolean; rest: string } | null {
+export function parseListItem(t: string): { done: boolean; rest: string } | null {
   if (t.length === 0 || !"-*+".includes(t[0]) || !isWs(t[1])) return null;
   let i = 1;
   while (isWs(t[i])) i++;
@@ -300,12 +301,33 @@ export function parseTesting(section: Section): SectionResult<Testing | null> {
       failed,
       pending,
       passRate: executed > 0 ? (passed * 100) / executed : null,
+      passRateOfTotal: total > 0 ? (passed * 100) / total : null,
       executedRate: total > 0 ? (executed * 100) / total : null,
       notes: section.nodes.flatMap(listItems),
     },
     errors,
     warnings: [],
   };
+}
+
+// --------------------------------------------------------------- Checklists
+
+/** List items of a section, line by line via parseListItem (items without a checkbox count as not done). */
+export function parseChecklist(section: Section): ChecklistItem[] {
+  const out: ChecklistItem[] = [];
+  let fence = false;
+  section.markdown.split("\n").forEach((text, i) => {
+    if (i === 0) return;
+    const trimmed = text.trim();
+    if (trimmed.startsWith("```") || trimmed.startsWith("~~~")) {
+      fence = !fence;
+      return;
+    }
+    if (fence) return;
+    const item = parseListItem(trimmed);
+    if (item && item.rest !== "") out.push({ text: item.rest, done: item.done, line: section.line + i });
+  });
+  return out;
 }
 
 // --------------------------------------------------------------- Change Log

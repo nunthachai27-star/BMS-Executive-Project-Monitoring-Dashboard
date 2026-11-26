@@ -56,6 +56,7 @@ const schema = z
     title: reqStr("title"),
     department: reqStr("department"),
     project: optStr,
+    workstream: optStr,
     owner: reqStr("owner"),
     co_owners: z
       .union([z.array(z.union([z.string(), z.number()])), z.string(), z.null()])
@@ -160,6 +161,7 @@ export function parseFrontMatter(src: string): {
     title: v.title,
     department: v.department,
     project: v.project,
+    workstream: v.workstream,
     owner: v.owner,
     coOwners: v.co_owners,
     reportDate: v.report_date,

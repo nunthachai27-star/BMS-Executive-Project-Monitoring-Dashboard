@@ -16,6 +16,9 @@ export interface ReportSpec {
   issues?: { id: string; impact: "LOW" | "MEDIUM" | "HIGH" | "CRITICAL"; status?: "OPEN" | "BLOCKED" | "RESOLVED" }[];
   nextActions?: { text: string; done?: boolean }[];
   problem?: string;
+  workstream?: string;
+  /** adds a BLOCKED issue row (LOW impact) */
+  blockedIssue?: boolean;
 }
 
 /** Build a valid BMS Progress Format v1 file (single phase, weight 100). */
@@ -25,8 +28,12 @@ export function buildReport(s: ReportSpec): string {
   const actions = (s.nextActions ?? [{ text: "Next step" }])
     .map((a) => `- [${a.done ? "x" : " "}] ${a.text} — Owner — 2026-12-31`)
     .join("\n");
-  const issues = s.issues?.length
-    ? `\n## Issues\n\n| ID | Issue | Impact | Owner | Status | Due |\n|---|---|---|---|---|---|\n${s.issues
+  const issueSpecs = [
+    ...(s.issues ?? []),
+    ...(s.blockedIssue ? [{ id: "ISS-BLK", impact: "LOW" as const, status: "BLOCKED" as const }] : []),
+  ];
+  const issues = issueSpecs.length
+    ? `\n## Issues\n\n| ID | Issue | Impact | Owner | Status | Due |\n|---|---|---|---|---|---|\n${issueSpecs
         .map((i) => `| ${i.id} | Issue ${i.id} | ${i.impact} | Dev | ${i.status ?? "OPEN"} | |`)
         .join("\n")}\n`
     : "";
@@ -40,7 +47,7 @@ format: bms-progress/1
 work_id: ${s.workId}
 title: ${s.title ?? `Work ${s.workId}`}
 department: ${s.department}
-owner: Owner
+${s.workstream ? `workstream: ${s.workstream}\n` : ""}owner: Owner
 report_date: ${s.reportDate}
 start_date: ${s.startDate ?? "2026-01-01"}
 due_date: ${s.dueDate}
