@@ -35,6 +35,8 @@ export type DiagnosticCode =
   | "DEPARTMENT_UNKNOWN"
   | "FORBIDDEN"
   | "REPORT_TOO_OLD"
+  | "REPORT_DATE_FUTURE_WEEK"
+  | "INTERNAL"
   // warnings
   | "PROGRESS_MISMATCH"
   | "PHASE_NO_TASKS"
@@ -43,7 +45,8 @@ export type DiagnosticCode =
   | "DECISION_OVERDUE"
   | "PROGRESS_UNCHANGED"
   | "REPORT_DATE_FUTURE"
-  | "REPORT_DATE_PREVIOUS_WEEK";
+  | "REPORT_DATE_PREVIOUS_WEEK"
+  | "DEPARTMENT_MISMATCH";
 
 /** message is Thai and says how to fix the problem */
 export interface Diagnostic {

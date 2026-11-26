@@ -2,6 +2,17 @@ import { describe, it, expect, beforeEach, afterAll, vi } from "vitest";
 
 vi.mock("@/auth", () => ({ auth: vi.fn(async () => null) }));
 
+vi.mock("@/server/ingest", async (orig) => {
+  const actual = await orig<typeof import("@/server/ingest")>();
+  return {
+    ...actual,
+    submitReport: (async (...args: Parameters<typeof actual.submitReport>) => {
+      if (args[2].fileName === "boom.md") throw new Error("boom");
+      return actual.submitReport(...args);
+    }) as typeof actual.submitReport,
+  };
+});
+
 import { readFileSync } from "node:fs";
 import { prisma } from "@/lib/prisma";
 import { createToken } from "@/lib/tokens";
@@ -94,5 +105,58 @@ describe("POST /api/reports", () => {
       }),
     );
     expect(res.status).toBe(415);
+  });
+
+  it("multipart: unexpected error on one file does not hide others", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const fd = new FormData();
+    fd.append("files", new File([fresh()], "good.md", { type: "text/markdown" }));
+    fd.append("files", new File(["x"], "boom.md", { type: "text/markdown" }));
+    const res = await POST(new Request("http://x/api/reports", { method: "POST", headers: auth(), body: fd }));
+    spy.mockRestore();
+    expect(res.status).toBe(200);
+    const { results } = await res.json();
+    expect(results[0].accepted).toBe(true);
+    expect(results[1].accepted).toBe(false);
+    expect(results[1].file).toBe("boom.md");
+    expect(results[1].errors[0].code).toBe("INTERNAL");
+  });
+
+  it("content-length over cap -> 413", async () => {
+    const res = await POST(
+      new Request("http://x/api/reports", {
+        method: "POST",
+        headers: { ...auth(), "content-type": "text/markdown", "content-length": "5000000" },
+        body: "a",
+      }),
+    );
+    expect(res.status).toBe(413);
+  });
+
+  it("streamed body over 1 MB without content-length -> 413", async () => {
+    const chunk = new Uint8Array(256 * 1024).fill(97);
+    let n = 0;
+    const body = new ReadableStream<Uint8Array>({
+      pull(c) {
+        if (n++ < 6) c.enqueue(chunk);
+        else c.close();
+      },
+    });
+    const res = await POST(
+      new Request("http://x/api/reports", {
+        method: "POST",
+        headers: { ...auth(), "content-type": "text/markdown" },
+        body,
+        duplex: "half",
+      } as RequestInit),
+    );
+    expect(res.status).toBe(413);
+  });
+
+  it("multipart with more than 20 files -> 413", async () => {
+    const fd = new FormData();
+    for (let i = 0; i < 21; i++) fd.append("files", new File(["x"], `f${i}.md`));
+    const res = await POST(new Request("http://x/api/reports", { method: "POST", headers: auth(), body: fd }));
+    expect(res.status).toBe(413);
   });
 });

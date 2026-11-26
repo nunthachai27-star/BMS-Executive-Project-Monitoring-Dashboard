@@ -127,4 +127,40 @@ describe("submitReport", () => {
     expect(r.accepted).toBe(false);
     expect(r.errors.map((e) => e.code)).toContain("DEPARTMENT_UNKNOWN");
   });
+
+  it("rejects a report_date in a future week", async () => {
+    const r = await submitReport(withDate(example, "2026-11-30"), hf, { dryRun: false, now: NOW });
+    expect(r.accepted).toBe(false);
+    expect(r.errors.map((e) => e.code)).toContain("REPORT_DATE_FUTURE_WEEK");
+    expect(await prisma.report.count()).toBe(0);
+  });
+
+  it("accepts a future day in the current week with a warning", async () => {
+    const r = await submitReport(withDate(example, "2026-11-28"), hf, { dryRun: false, now: NOW });
+    expect(r.accepted).toBe(true);
+    expect(r.warnings.map((w) => w.code)).toContain("REPORT_DATE_FUTURE");
+  });
+
+  it("DEPARTMENT_MISMATCH keeps stored department", async () => {
+    await submitReport(example, hf, { dryRun: false, now: NOW });
+    const r = await submitReport(example.replace("department: Health Flow", "department: BMS Development"), admin, {
+      dryRun: false,
+      now: NOW,
+    });
+    expect(r.accepted).toBe(true);
+    expect(r.warnings.map((w) => w.code)).toContain("DEPARTMENT_MISMATCH");
+    const w = await prisma.work.findUniqueOrThrow({ where: { workId: "HF-ATLAS-RAM" } });
+    expect(w.departmentId).toBe(hf.departmentId);
+  });
+
+  it("other-department manager cannot touch existing work (title/owner unchanged)", async () => {
+    await submitReport(example, hf, { dryRun: false, now: NOW });
+    const edited = example.replace(/^title: .*$/m, "title: Hijacked").replace(/^owner: .*$/m, "owner: Evil");
+    const r = await submitReport(edited, dev, { dryRun: false, now: NOW });
+    expect(r.errors.map((e) => e.code)).toContain("FORBIDDEN");
+    const w = await prisma.work.findUniqueOrThrow({ where: { workId: "HF-ATLAS-RAM" } });
+    expect(w.title).not.toBe("Hijacked");
+    expect(w.ownerName).toBe("Nuntachai");
+    expect(await prisma.report.count()).toBe(1);
+  });
 });

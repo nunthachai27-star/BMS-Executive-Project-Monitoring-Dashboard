@@ -7,6 +7,7 @@ import {
   type ParsedReport,
   type Severity,
 } from "@/lib/progress-format";
+import { canSubmit } from "@/server/permissions";
 import { currentWeekKey, previousWeekKey, todayBangkok, weekKeyOf } from "@/lib/week";
 
 export interface SubmitResult {
@@ -67,7 +68,7 @@ async function writeReport(
   departmentId: number,
   week: string,
   warnings: Diagnostic[],
-): Promise<{ id: number; version: number }> {
+): Promise<{ id: number; version: number } | "FORBIDDEN"> {
   const { meta } = report;
   const openIssues = report.issues.filter((i) => i.status !== "RESOLVED");
   let maxImpact: Severity | null = null;
@@ -80,18 +81,24 @@ async function writeReport(
     try {
       return await prisma.$transaction(
         async (tx) => {
-          const work = await tx.work.upsert({
-            where: { workId: meta.workId },
-            create: {
-              workId: meta.workId,
-              title: meta.title,
-              departmentId,
-              managerId: user.id,
-              project: meta.project,
-              ownerName: meta.owner,
-            },
-            update: { title: meta.title, project: meta.project, ownerName: meta.owner },
-          });
+          // Re-check permission against what is actually stored now (the pre-check ran outside this txn).
+          const current = await tx.work.findUnique({ where: { workId: meta.workId } });
+          if (!canSubmit(user, current, departmentId)) return "FORBIDDEN" as const;
+          const work = current
+            ? await tx.work.update({
+                where: { id: current.id },
+                data: { title: meta.title, project: meta.project, ownerName: meta.owner },
+              })
+            : await tx.work.create({
+                data: {
+                  workId: meta.workId,
+                  title: meta.title,
+                  departmentId,
+                  managerId: user.id,
+                  project: meta.project,
+                  ownerName: meta.owner,
+                },
+              });
           const agg = await tx.report.aggregate({
             where: { workRef: work.id, weekKey: week },
             _max: { version: true },
@@ -183,6 +190,18 @@ export async function submitReport(
       week,
     );
   }
+  if (week > currentWeekKey(opts.now)) {
+    return fail(
+      [
+        {
+          line: null,
+          code: "REPORT_DATE_FUTURE_WEEK",
+          message: `report_date ${meta.reportDate} (${week}) อยู่ในสัปดาห์ถัดไป — report_date ต้องอยู่ในสัปดาห์ปัจจุบันหรือสัปดาห์ก่อนหน้า (${oldestAllowed} ถึง ${currentWeekKey(opts.now)}) ให้แก้เป็นวันที่ส่งรายงานจริง`,
+        },
+      ],
+      week,
+    );
+  }
   if (meta.reportDate > todayBangkok(opts.now)) {
     warnings.push({
       line: null,
@@ -200,15 +219,20 @@ export async function submitReport(
 
   // Permission (spec 5.2.0)
   const existing = await prisma.work.findUnique({ where: { workId: meta.workId } });
-  const isDeptManager = (deptId: number) => user.role === "MANAGER" && user.departmentId === deptId;
-  const allowed = existing
-    ? user.role === "ADMIN" || existing.managerId === user.id || isDeptManager(existing.departmentId)
-    : user.role === "ADMIN" || isDeptManager(dept.id);
-  if (!allowed) {
-    const message = existing
+  const forbidden = (isExisting: boolean): SubmitResult => {
+    const message = isExisting
       ? `คุณไม่มีสิทธิ์ส่งรายงานของงาน ${meta.workId} — ผู้ที่ส่งได้คือผู้จัดการที่สร้างงานนี้ ผู้จัดการ (MANAGER) ของหน่วยงานเดียวกับงาน หรือผู้ดูแลระบบ (ADMIN) โปรดติดต่อผู้เหล่านี้`
       : `คุณไม่มีสิทธิ์สร้างงานใหม่ในหน่วยงาน "${dept.name}" — งานใหม่สร้างได้โดยผู้จัดการ (MANAGER) ของหน่วยงานนั้นหรือผู้ดูแลระบบ (ADMIN) เท่านั้น (ผู้บริหาร EXEC ส่งรายงานไม่ได้) ตรวจสอบค่า department ใน front matter`;
     return fail([{ line: null, code: "FORBIDDEN", message }], week);
+  };
+  if (!canSubmit(user, existing, dept.id)) return forbidden(existing !== null);
+
+  if (existing && existing.departmentId !== dept.id) {
+    warnings.push({
+      line: null,
+      code: "DEPARTMENT_MISMATCH",
+      message: `department "${meta.department}" ต่างจากหน่วยงานที่บันทึกไว้ของงาน ${meta.workId} — ระบบใช้หน่วยงานเดิมต่อไป เฉพาะผู้ดูแลระบบ (ADMIN) เท่านั้นที่ย้ายหน่วยงานได้ ให้แก้ department ในไฟล์ให้ตรงกับของเดิม`,
+    });
   }
 
   // Compare with the latest report from any earlier week
@@ -257,5 +281,6 @@ export async function submitReport(
   }
 
   const saved = await writeReport(markdown, report, user, dept.id, week, warnings);
+  if (saved === "FORBIDDEN") return forbidden(true);
   return result(saved.version, saved.id);
 }
