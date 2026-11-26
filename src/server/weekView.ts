@@ -205,7 +205,12 @@ export async function getWeekView(week: string, filters: WeekFilters, now: Date)
   };
 
   const deptWhere = await prisma.department.findMany({
-    where: { active: true, ...(filters.department !== undefined ? { id: filters.department } : {}) },
+    where: {
+      AND: [
+        { OR: [{ active: true }, { id: { in: [...new Set(counted.map((r) => r.department.id))] } }] },
+        filters.department !== undefined ? { id: filters.department } : {},
+      ],
+    },
     orderBy: { name: "asc" },
   });
   const byDepartment = deptWhere.map((d) => {
@@ -224,6 +229,7 @@ export async function getWeekView(week: string, filters: WeekFilters, now: Date)
   });
 
   const attention = counted
+    .filter((r) => r.bucket !== "DONE")
     .filter((r) => r.bucket === "NOT_STARTED" || isHigh(r.risk) || r.status === "LATE" || r.decisionRequired)
     .sort((a, b) => RISK_ORDER[a.risk] - RISK_ORDER[b.risk] || a.dueDate.localeCompare(b.dueDate));
 
@@ -302,6 +308,7 @@ export async function getWorkDetail(workId: string, now: Date = new Date()): Pro
 
 export async function getSubmissionGrid(
   weeks: string[],
+  now: Date = new Date(),
 ): Promise<{ workId: string; title: string; manager: string; cells: Record<string, "SUBMITTED" | "MISSING" | "CLOSED" | "NOT_YET"> }[]> {
   const works = await prisma.work.findMany({
     where: { active: true },
@@ -312,16 +319,16 @@ export async function getSubmissionGrid(
     orderBy: { workId: "asc" },
   });
   return works.map((w) => {
-    const byWeek = new Map(w.reports.map((r) => [r.weekKey, r.status]));
-    const first = w.reports.reduce<string | null>((a, r) => (a === null || r.weekKey < a ? r.weekKey : a), null);
-    const closedAt = w.reports
-      .filter((r) => r.status === "DONE" || r.status === "CANCELLED")
-      .reduce<string | null>((a, r) => (a === null || r.weekKey < a ? r.weekKey : a), null);
+    const current = currentWeekKey(now);
     const cells: Record<string, "SUBMITTED" | "MISSING" | "CLOSED" | "NOT_YET"> = {};
     for (const wk of weeks) {
-      if (byWeek.has(wk)) cells[wk] = "SUBMITTED";
-      else if (first === null || wk < first) cells[wk] = "NOT_YET";
-      else if (closedAt !== null && wk > closedAt) cells[wk] = "CLOSED";
+      const latest = w.reports.filter((r) => r.weekKey <= wk).reduce<{ weekKey: string; status: string } | null>(
+        (a, r) => (a === null || r.weekKey > a.weekKey ? r : a),
+        null,
+      );
+      if (wk > current || latest === null) cells[wk] = "NOT_YET";
+      else if (latest.weekKey === wk) cells[wk] = "SUBMITTED";
+      else if (latest.status === "DONE" || latest.status === "CANCELLED") cells[wk] = "CLOSED";
       else cells[wk] = "MISSING";
     }
     return { workId: w.workId, title: w.title, manager: w.manager.displayName, cells };

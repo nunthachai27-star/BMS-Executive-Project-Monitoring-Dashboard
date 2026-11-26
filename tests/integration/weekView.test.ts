@@ -154,21 +154,58 @@ describe("getWorkDetail / getSubmissionGrid", () => {
 
   it("submission grid", async () => {
     await submit(org.hf, { workId: "A-1", reportDate: D47 });
-    const g = await getSubmissionGrid(["2026-W47", "2026-W48"]);
+    const g = await getSubmissionGrid(["2026-W47", "2026-W48"], NOW_W49);
     expect(g).toHaveLength(1);
     expect(g[0].cells).toEqual({ "2026-W47": "SUBMITTED", "2026-W48": "MISSING" });
-    const g2 = await getSubmissionGrid(["2026-W46", "2026-W47"]);
+    const g2 = await getSubmissionGrid(["2026-W46", "2026-W47"], NOW_W49);
     expect(g2[0].cells).toEqual({ "2026-W46": "NOT_YET", "2026-W47": "SUBMITTED" });
   });
 
   it("grid CLOSED after done", async () => {
     await submit(org.hf, { workId: "B-1", reportDate: D47, status: "DONE", done: 4 });
-    const g = await getSubmissionGrid(["2026-W47", "2026-W48"]);
+    const g = await getSubmissionGrid(["2026-W47", "2026-W48"], NOW_W49);
     expect(g[0].cells).toEqual({ "2026-W47": "SUBMITTED", "2026-W48": "CLOSED" });
   });
 });
 
+describe("grid closure per week", () => {
+  const D49 = "2026-12-02";
+  it("reopened work is not CLOSED later; cancelled closes; future NOT_YET", async () => {
+    await submit(org.hf, { workId: "B-1", reportDate: D47, status: "DONE", done: 4 });
+    await submit(org.hf, { workId: "B-1", reportDate: D49 });
+    await submit(org.hf, { workId: "C-1", reportDate: D47, status: "CANCELLED" });
+    const now = new Date("2026-12-09T05:00:00Z"); // W50
+    const g = await getSubmissionGrid(["2026-W47", "2026-W48", "2026-W49", "2026-W50", "2026-W51"], now);
+    const b = g.find((r) => r.workId === "B-1")!.cells;
+    expect(b).toEqual({ "2026-W47": "SUBMITTED", "2026-W48": "CLOSED", "2026-W49": "SUBMITTED", "2026-W50": "MISSING", "2026-W51": "NOT_YET" });
+    const c = g.find((r) => r.workId === "C-1")!.cells;
+    expect(c["2026-W48"]).toBe("CLOSED");
+    expect(c["2026-W50"]).toBe("CLOSED");
+  });
+});
+
+describe("reconciliation", () => {
+  it("byDepartment totals equal kpi.total incl. deactivated department; DONE not in attention", async () => {
+    await submit(org.hf, { workId: "H-1", reportDate: D48 });
+    await submit(org.dev, { workId: "V-1", reportDate: D48, risk: "HIGH" }, "BMS Development");
+    await submit(org.hf, { workId: "H-2", reportDate: D48, status: "DONE", done: 4, risk: "CRITICAL" });
+    await prisma.department.update({ where: { id: org.devDept.id }, data: { active: false } });
+    const v = await getWeekView("2026-W48", {}, NOW_W49);
+    expect(v.byDepartment.reduce((a, d) => a + d.total, 0)).toBe(v.kpi.total);
+    expect(v.byDepartment.map((d) => d.name)).toContain("BMS Development");
+    expect(v.attention.map((w) => w.workId)).toEqual(["V-1"]);
+    expect(v.kpi.highRisk).toBe(2);
+  });
+});
+
 describe("read APIs", () => {
+  it("bad encoding -> 404, status=EXCLUDED -> 400", async () => {
+    const token = (await createToken(org.exec.id, "t")).token;
+    const h = { authorization: `Bearer ${token}` };
+    expect((await workGET(new Request("http://x", { headers: h }), { params: { workId: "%E0%A4%A" } })).status).toBe(404);
+    expect((await dashboardGET(new Request("http://x/api/dashboard?status=EXCLUDED", { headers: h }))).status).toBe(400);
+  });
+
   it("auth, validation, 404 and payloads", async () => {
     await submit(org.hf, { workId: "A-1", reportDate: D48 });
     const token = (await createToken(org.exec.id, "t")).token;

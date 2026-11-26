@@ -7,7 +7,7 @@ import type { KpiBucket } from "@/lib/rules";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const BUCKETS = ["NOT_STARTED", "IN_PROGRESS", "WAITING_DECISION", "DONE", "LATE", "EXCLUDED"];
+const BUCKETS = ["NOT_STARTED", "IN_PROGRESS", "WAITING_DECISION", "DONE", "LATE"];
 
 function intParam(v: string | null, name: string): number | undefined {
   if (v === null || v === "") return undefined;
