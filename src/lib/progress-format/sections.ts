@@ -34,6 +34,22 @@ function isRealDate(s: string): boolean {
 
 // ---------------------------------------------------------------- Summary
 
+const isWs = (c: string | undefined): boolean => c !== undefined && c.trim() === "";
+
+/** Hand-parsed `- [ ] text` list item (no regex backtracking). Input must be trimmed. */
+function parseListItem(t: string): { done: boolean; rest: string } | null {
+  if (t.length === 0 || !"-*+".includes(t[0]) || !isWs(t[1])) return null;
+  let i = 1;
+  while (isWs(t[i])) i++;
+  let done = false;
+  if (t[i] === "[" && t[i + 2] === "]" && isWs(t[i + 3]) && " xX".includes(t[i + 1])) {
+    done = t[i + 1] !== " ";
+    i += 3;
+    while (isWs(t[i])) i++;
+  }
+  return { done, rest: t.slice(i).trim() };
+}
+
 function stripTrailingHashes(s: string): string {
   let end = s.length;
   while (end > 0 && s[end - 1] === "#") end--;
@@ -110,9 +126,9 @@ export function parseSummary(section: Section): SectionResult<Summary> {
 
   const nextActions: NextAction[] = [];
   for (const l of buckets["next action"]?.lines ?? []) {
-    const m = /^[-*+]\s+(?:\[([ xX])\]\s+)?(.*)$/.exec(l.text.trim());
-    if (!m || m[2].trim() === "") continue;
-    const { action, warning } = parseNextAction(m[2].trim(), m[1] === "x" || m[1] === "X", l.line);
+    const item = parseListItem(l.text.trim());
+    if (!item || item.rest === "") continue;
+    const { action, warning } = parseNextAction(item.rest, item.done, l.line);
     nextActions.push(action);
     if (warning) warnings.push(warning);
   }

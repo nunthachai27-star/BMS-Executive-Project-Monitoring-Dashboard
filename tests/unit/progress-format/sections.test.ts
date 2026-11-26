@@ -25,7 +25,7 @@ describe("section parsers", () => {
 
 describe("regex safety", () => {
   it("summary subsection matching is linear on long lines", () => {
-    for (const line of ["### " + " ".repeat(50000) + "x", "### " + " ".repeat(50000), "### " + "#".repeat(50000) + "x", "- [ ] " + " ".repeat(50000)]) {
+    for (const line of ["### " + " ".repeat(50000) + "x", "### " + " ".repeat(50000), "### " + "#".repeat(50000) + "x", "- [ ] " + " ".repeat(50000), "- " + " ".repeat(50000) + " x", "- [ ]" + " ".repeat(50000) + " ", "- " + " ".repeat(50000) + " x"]) {
       const md = `## Summary\n\n${line}\n\n### Problem\na\n\n### Next Action\n${line}\n`;
       const t0 = performance.now();
       parseSummary(sec(md, "summary"));
