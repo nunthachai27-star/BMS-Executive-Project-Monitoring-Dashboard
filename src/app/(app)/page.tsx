@@ -1,3 +1,4 @@
+import { getPageUser } from "@/lib/pageUser";
 import { OverviewContent } from "@/components/OverviewContent";
 import { PageHeader } from "@/components/PageHeader";
 import { thaiDateTime } from "@/lib/thaiDate";
@@ -9,6 +10,7 @@ export const dynamic = "force-dynamic";
 type SP = { week?: string; workstream?: string };
 
 export default async function OverviewPage({ searchParams }: { searchParams: SP }) {
+  await getPageUser();
   const now = new Date();
   const week = parseWeekParam(searchParams.week, now);
   const workstream = searchParams.workstream || undefined;
@@ -26,7 +28,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: SP 
         workstream={workstream}
       />
       {view.lastUpdated && <p className="muted small">อัปเดตล่าสุด {thaiDateTime(view.lastUpdated)}</p>}
-      <OverviewContent view={view} />
+      <OverviewContent view={view} filtered={!!workstream} clearHref={`/?week=${week}`} />
     </>
   );
 }

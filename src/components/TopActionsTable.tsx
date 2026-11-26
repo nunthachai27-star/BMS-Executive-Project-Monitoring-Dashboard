@@ -10,16 +10,14 @@ const LIMIT = 10;
 
 export function TopActionsTable({ works }: { works: WorkRow[] }) {
   const [all, setAll] = useState(false);
-  const open = works
-    .filter((w) => w.bucket !== "DONE" && w.bucket !== "EXCLUDED")
-    .sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.workId.localeCompare(b.workId));
+  const open = [...works].sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.workId.localeCompare(b.workId));
   const shown = all ? open : open.slice(0, LIMIT);
   return (
     <section className="card">
       <div className="card-head">
         <h2 className="card-title">แผนงานสำคัญ (Top Action Items)</h2>
         {open.length > LIMIT && (
-          <button type="button" className="linkbtn" onClick={() => setAll((v) => !v)}>
+          <button type="button" className="linkbtn" aria-expanded={all} onClick={() => setAll((v) => !v)}>
             {all ? "ย่อ" : "ดูทั้งหมด"}
           </button>
         )}
@@ -43,7 +41,7 @@ export function TopActionsTable({ works }: { works: WorkRow[] }) {
               <td data-label="Owner">{w.ownerName}</td>
               <td data-label="ความคืบหน้า">
                 <div className="prog-cell">
-                  <ProgressBar value={w.progress} color={progressColor(w.progress)} />
+                  <ProgressBar label={`ความคืบหน้า ${w.title} ${w.progress}%`} value={w.progress} color={progressColor(w.progress)} />
                   <span>{w.progress}%</span>
                 </div>
               </td>

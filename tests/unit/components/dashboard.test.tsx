@@ -55,13 +55,13 @@ describe("dashboard components", () => {
     expect(screen.getByText("20.5%")).toBeTruthy();
   });
 
-  it("TopActionsTable omits DONE, sorts by due date and formats Thai dates", () => {
+  it("TopActionsTable sorts by due date and formats Thai dates (DONE pre-filtered by OverviewContent)", () => {
     const works = [
       row({ workId: "HF-B", dueDate: "2026-12-20", title: "ปลาย" }),
       row({ workId: "HF-D", dueDate: "2026-11-01", status: "DONE", bucket: "DONE", health: "DONE" }),
       row({ workId: "HF-A", dueDate: "2026-11-30", title: "ต้น", health: "AT_RISK" }),
     ];
-    render(<TopActionsTable works={works} />);
+    render(<OverviewContent view={{ ...empty, works }} />);
     const rows = screen.getAllByTestId("action-row");
     expect(rows).toHaveLength(2);
     expect(within(rows[0]).getByText("HF-A")).toBeTruthy();
@@ -74,7 +74,9 @@ describe("dashboard components", () => {
     const works = Array.from({ length: 12 }, (_, i) => row({ workId: `HF-${String(i).padStart(2, "0")}`, dueDate: `2026-12-${String(i + 1).padStart(2, "0")}` }));
     render(<TopActionsTable works={works} />);
     expect(screen.getAllByTestId("action-row")).toHaveLength(10);
-    expect(screen.getByText("ดูทั้งหมด")).toBeTruthy();
+    const t = screen.getByText("ดูทั้งหมด");
+    expect(t.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.getAllByRole("progressbar")[0].getAttribute("aria-label")).toMatch(/ความคืบหน้า/);
   });
 
   it("DecisionsPanel heading count and link", () => {
@@ -96,5 +98,12 @@ describe("dashboard components", () => {
     render(<OverviewContent view={empty} />);
     expect(screen.getByText(/ยังไม่มีรายงาน/)).toBeTruthy();
     expect(screen.getByText(/ส่งรายงาน/).closest("a")?.getAttribute("href")).toBe("/submit");
+  });
+
+  it("filter with no matches shows the no-match message and clear link", () => {
+    render(<OverviewContent view={empty} filtered clearHref="/?week=2026-W48" />);
+    expect(screen.getByText(/ไม่พบงานตามตัวกรองที่เลือก/)).toBeTruthy();
+    expect(screen.getByText("ล้างตัวกรอง").closest("a")?.getAttribute("href")).toBe("/?week=2026-W48");
+    expect(screen.queryByText(/ยังไม่มีรายงาน/)).toBeNull();
   });
 });

@@ -18,7 +18,7 @@ export function DecisionsPanel({ decisions }: { decisions: WeekView["decisions"]
                 {d.overdue ? " · เกินกำหนด" : ""}
               </div>
             </div>
-            <Link className="btn secondary" href={`/works/${d.workId}#decisions`}>
+            <Link className="btn secondary" aria-label={`พิจารณา: ${d.topic}`} href={`/works/${d.workId}#decisions`}>
               พิจารณา
             </Link>
           </li>

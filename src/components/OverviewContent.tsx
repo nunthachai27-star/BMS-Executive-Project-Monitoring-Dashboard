@@ -14,15 +14,23 @@ export function EmptyState() {
   );
 }
 
-export function OverviewContent({ view }: { view: WeekView }) {
-  if (view.works.length === 0) return <EmptyState />;
+export function NoMatch({ href }: { href: string }) {
+  return (
+    <div className="card empty-state">
+      ไม่พบงานตามตัวกรองที่เลือก <Link href={href}>ล้างตัวกรอง</Link>
+    </div>
+  );
+}
+
+export function OverviewContent({ view, filtered = false, clearHref = "/" }: { view: WeekView; filtered?: boolean; clearHref?: string }) {
+  if (view.works.length === 0) return filtered ? <NoMatch href={clearHref} /> : <EmptyState />;
   return (
     <>
       <HealthKpiCards health={view.health} />
       <div className="ov-grid">
         <WorkstreamTable rows={view.byWorkstream} />
         <BusinessSection />
-        <TopActionsTable works={view.works} />
+        <TopActionsTable works={view.works.filter((w) => w.bucket !== "DONE" && w.bucket !== "EXCLUDED")} />
         <DecisionsPanel decisions={view.decisions} />
       </div>
     </>

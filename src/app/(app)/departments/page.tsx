@@ -1,8 +1,9 @@
+import { getPageUser } from "@/lib/pageUser";
 import { AttentionTable } from "@/components/AttentionTable";
 import { DeptSummary } from "@/components/DeptSummary";
 import { KpiCards } from "@/components/KpiCards";
 import { ManagerSummary } from "@/components/ManagerSummary";
-import { EmptyState } from "@/components/OverviewContent";
+import { EmptyState, NoMatch } from "@/components/OverviewContent";
 import { PageHeader } from "@/components/PageHeader";
 import { StatusDonut } from "@/components/StatusDonut";
 import { parseWeekParam, recentWeekKeys } from "@/lib/week";
@@ -15,6 +16,7 @@ type SP = { week?: string; department?: string; manager?: string };
 const toId = (v: string | undefined) => (v && /^\d{1,9}$/.test(v) ? Number(v) : undefined);
 
 export default async function DepartmentsPage({ searchParams }: { searchParams: SP }) {
+  await getPageUser();
   const now = new Date();
   const week = parseWeekParam(searchParams.week, now);
   const filters: WeekFilters = { department: toId(searchParams.department), manager: toId(searchParams.manager) };
@@ -29,7 +31,7 @@ export default async function DepartmentsPage({ searchParams }: { searchParams: 
         hidden={{ department: searchParams.department, manager: searchParams.manager }}
       />
       {view.works.length === 0 ? (
-        <EmptyState />
+        filters.department !== undefined || filters.manager !== undefined ? <NoMatch href={`/departments?week=${week}`} /> : <EmptyState />
       ) : (
         <>
           <KpiCards kpi={view.kpi} />
