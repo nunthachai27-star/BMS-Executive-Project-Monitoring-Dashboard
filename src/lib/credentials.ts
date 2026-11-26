@@ -18,29 +18,43 @@ export async function checkPassword(username: string, password: string) {
   return user;
 }
 
-export const LOGIN_USER_MAX = 10;
-export const LOGIN_IP_MAX = 30;
+export const LOGIN_PAIR_MAX = 10; // username + ip
+export const LOGIN_IP_MAX = 50; // spraying from one client
+export const LOGIN_USER_MAX = 100; // distributed guessing against one username
 
-/** First hop of x-forwarded-for, else x-real-ip; null when unknown. */
-export function clientIp(req?: { headers?: { get(name: string): string | null } } | null): string | null {
-  const h = req?.headers;
-  if (!h) return null;
-  const xff = h.get("x-forwarded-for");
-  const ip = (xff ? xff.split(",")[0] : h.get("x-real-ip"))?.trim();
+/**
+ * Client IP for rate limiting. X-Forwarded-For is only honoured when TRUST_PROXY=1 (we run
+ * behind our own reverse proxy), and then the RIGHT-most entry is used: it is the one our
+ * proxy appended; anything to its left is client-controlled. Otherwise returns null.
+ */
+export function clientIp(
+  req?: { headers?: { get(name: string): string | null } } | null,
+  env: Record<string, string | undefined> = process.env,
+): string | null {
+  if (env.TRUST_PROXY !== "1") return null;
+  const xff = req?.headers?.get("x-forwarded-for");
+  if (!xff) return null;
+  const parts = xff.split(",");
+  const ip = parts[parts.length - 1].trim();
   return ip ? ip.slice(0, 64) : null;
 }
 
 /**
- * Login check with rate limiting: per lower-cased username (10 / 15 min) and, when known, per IP
- * (30 / 15 min). A limited attempt returns null exactly like a wrong password (no enumeration).
- * Slots are reserved synchronously, before any await.
+ * Login check with rate limiting. No hard lock on the username alone (that would let anyone
+ * lock a victim out): strict limit per username+IP pair, a per-IP cap against spraying and a
+ * looser per-username cap against distributed guessing. A limited attempt returns null exactly
+ * like a wrong password (no enumeration). Slots are reserved synchronously, before any await.
+ * Without a trusted IP the per-IP cap is skipped (it would be one global bucket).
  */
 export async function authenticateLogin(username: string, password: string, ip: string | null = null) {
-  const userKey = `login:user:${username.trim().toLowerCase().slice(0, 100)}`;
-  const ipKey = ip ? `login:ip:${ip}` : null;
-  if (ipKey && !reserveAttempt(ipKey, Date.now(), LOGIN_IP_MAX)) return null;
-  if (!reserveAttempt(userKey, Date.now(), LOGIN_USER_MAX)) return null;
+  const name = username.trim().toLowerCase().slice(0, 100);
+  const pairKey = `login:pair:${name}|${ip ?? "unknown"}`;
+  const userKey = `login:user:${name}`;
+  const now = Date.now();
+  if (ip && !reserveAttempt(`login:ip:${ip}`, now, LOGIN_IP_MAX)) return null;
+  if (!reserveAttempt(pairKey, now, LOGIN_PAIR_MAX)) return null;
+  if (!reserveAttempt(userKey, now, LOGIN_USER_MAX)) return null;
   const user = await checkPassword(username, password);
-  if (user) clearAttempts(userKey);
+  if (user) clearAttempts(pairKey);
   return user;
 }

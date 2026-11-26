@@ -41,34 +41,51 @@ describe("checkPassword timing", () => {
 });
 
 describe("authenticateLogin rate limit", () => {
-  it("limits per lower-cased username, generic null, and success clears", async () => {
-    const { authenticateLogin, LOGIN_USER_MAX } = await import("@/lib/credentials");
-    const { clearAttempts } = await import("@/lib/rateLimit");
-    await prisma.user.create({
-      data: { username: "Rl-User", passwordHash: await bcrypt.hash("right-password", 12), displayName: "r", role: "MANAGER" },
+  const mkUser = async (name: string) =>
+    prisma.user.create({
+      data: { username: name, passwordHash: await bcrypt.hash("right-password", 12), displayName: "r", role: "MANAGER" },
     });
-    clearAttempts("login:user:rl-user");
-    for (let i = 0; i < LOGIN_USER_MAX; i++) expect(await authenticateLogin("RL-user", "nope-nope")).toBeNull();
-    // locked: even the right password is refused, indistinguishable from a wrong one
-    expect(await authenticateLogin("rl-user", "right-password")).toBeNull();
-    clearAttempts("login:user:rl-user");
-    expect(await authenticateLogin("Rl-User", "right-password")).not.toBeNull();
-    // success cleared the counter
-    for (let i = 0; i < LOGIN_USER_MAX - 1; i++) await authenticateLogin("rl-user", "bad-bad-bad");
-    expect(await authenticateLogin("Rl-User", "right-password")).not.toBeNull();
-  }, 60000);
 
-  it("limits per IP across usernames", async () => {
-    const { authenticateLogin, LOGIN_IP_MAX, clientIp } = await import("@/lib/credentials");
-    const { clearAttempts } = await import("@/lib/rateLimit");
-    clearAttempts("login:ip:9.9.9.9");
+  it("limits per username+IP pair; attacker on IP A does not block IP B; success clears the pair", async () => {
+    const { authenticateLogin, LOGIN_PAIR_MAX } = await import("@/lib/credentials");
+    await mkUser("Rl-User");
+    for (let i = 0; i < LOGIN_PAIR_MAX; i++) expect(await authenticateLogin("RL-user", "nope-nope", "1.1.1.1")).toBeNull();
+    // pair locked (even the right password), indistinguishable from a wrong one
+    expect(await authenticateLogin("rl-user", "right-password", "1.1.1.1")).toBeNull();
+    // the real user from another IP still gets in
+    expect(await authenticateLogin("Rl-User", "right-password", "2.2.2.2")).not.toBeNull();
+    // success cleared that pair's counter
+    for (let i = 0; i < LOGIN_PAIR_MAX - 1; i++) await authenticateLogin("rl-user", "bad-bad-bad", "2.2.2.2");
+    expect(await authenticateLogin("Rl-User", "right-password", "2.2.2.2")).not.toBeNull();
+  }, 120000);
+
+  it("caps one IP spraying many usernames", async () => {
+    const { authenticateLogin, LOGIN_IP_MAX } = await import("@/lib/credentials");
+    await mkUser("ipuser");
     for (let i = 0; i < LOGIN_IP_MAX; i++) await authenticateLogin(`u${i}`, "x", "9.9.9.9");
-    await prisma.user.create({
-      data: { username: "ipuser", passwordHash: await bcrypt.hash("right-password", 12), displayName: "r", role: "MANAGER" },
-    });
     expect(await authenticateLogin("ipuser", "right-password", "9.9.9.9")).toBeNull();
     expect(await authenticateLogin("ipuser", "right-password", "8.8.8.8")).not.toBeNull();
-    expect(clientIp({ headers: new Headers({ "x-forwarded-for": "1.2.3.4, 5.6.7.8" }) })).toBe("1.2.3.4");
-    expect(clientIp(undefined)).toBeNull();
   }, 120000);
+});
+
+describe("clientIp", () => {
+  const req = { headers: new Headers({ "x-forwarded-for": "6.6.6.6, 1.2.3.4" }) };
+  it("ignores X-Forwarded-For unless TRUST_PROXY=1", async () => {
+    const { clientIp } = await import("@/lib/credentials");
+    expect(clientIp(req, {})).toBeNull();
+    expect(clientIp(req, { TRUST_PROXY: "0" })).toBeNull();
+  });
+  it("uses the right-most entry when trusted", async () => {
+    const { clientIp } = await import("@/lib/credentials");
+    expect(clientIp(req, { TRUST_PROXY: "1" })).toBe("1.2.3.4");
+    expect(clientIp(undefined, { TRUST_PROXY: "1" })).toBeNull();
+  });
+});
+
+describe("rateLimit memory", () => {
+  it("keeps the key map capped", async () => {
+    const { reserveAttempt, trackedKeys, MAX_KEYS } = await import("@/lib/rateLimit");
+    for (let i = 0; i < MAX_KEYS + 500; i++) reserveAttempt(`flood:${i}`);
+    expect(trackedKeys()).toBeLessThanOrEqual(MAX_KEYS);
+  });
 });

@@ -34,6 +34,8 @@ export type DiagnosticCode =
   | "DATE_ORDER"
   | "WORK_ID_INVALID"
   | "SECTION_REQUIRED"
+  | "SECTION_DUPLICATE"
+  | "WORK_INACTIVE"
   | "SUMMARY_EMPTY"
   | "WEIGHT_SUM"
   | "PHASE_DUPLICATE"

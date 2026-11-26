@@ -191,4 +191,31 @@ describe("parseProgressReport", () => {
       expect(codes(r2.errors)).toContain("DATE_INVALID");
     });
   });
+
+  describe("duplicate sections and preamble", () => {
+    it("errors on a repeated known section with both line numbers", () => {
+      const lines = example.split("\n");
+      const first = lines.findIndex((l) => l === "## Tasks") + 1;
+      const r = parseProgressReport(`${example}\n## Tasks\n\n- [ ] extra\n`);
+      const d = r.errors.find((e) => e.code === "SECTION_DUPLICATE");
+      expect(d).toBeTruthy();
+      expect(d!.message).toContain(`บรรทัด ${first}`);
+      expect(d!.message).toContain(`บรรทัด ${d!.line}`);
+      expect(r.report).toBeNull();
+    });
+    it("warns (not errors) on a repeated unknown section", () => {
+      const r = parseProgressReport(`${example}\n## Notes\n\na\n\n## Notes\n\nb\n`);
+      expect(r.errors).toEqual([]);
+      expect(r.warnings.filter((w) => w.code === "SECTION_DUPLICATE")).toHaveLength(1);
+    });
+    it("cuts the preamble at the first real heading, not a ## inside a code fence", () => {
+      const fence = "```";
+      const md = example.replace("# Atlas HomeCare", `${fence}\n## not a heading\n${fence}\n\n# Atlas HomeCare`);
+      const r = parseProgressReport(md);
+      expect(r.errors).toEqual([]);
+      expect(r.report!.preambleMarkdown).toContain("## not a heading");
+      expect(r.report!.preambleMarkdown).toContain("ติดตามผู้ป่วย HomeCare");
+      expect(r.report!.preambleMarkdown).not.toContain("## Phases");
+    });
+  });
 });

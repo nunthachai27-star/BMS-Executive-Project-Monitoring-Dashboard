@@ -33,7 +33,13 @@ export function normaliseTitle(text: string): string {
 export function splitSections(
   body: string,
   bodyStartLine: number,
-): { sections: Map<string, Section>; preamble: RootContent[] } {
+): {
+  sections: Map<string, Section>;
+  preamble: RootContent[];
+  duplicates: { title: string; heading: string; line: number; firstLine: number }[];
+  /** Absolute line of the first `##` heading (AST based, so fenced code is ignored), or null. */
+  firstSectionLine: number | null;
+} {
   const text = normalise(body);
   const offset = bodyStartLine - 1;
   const tree = processor.parse(text) as Root;
@@ -44,16 +50,22 @@ export function splitSections(
   const preamble: RootContent[] = [];
   let current: Section | null = null;
   const starts: Section[] = [];
+  const duplicates: { title: string; heading: string; line: number; firstLine: number }[] = [];
+  let firstSectionLine: number | null = null;
 
   for (const node of tree.children) {
     if (node.type === "heading" && node.depth === 2) {
       const heading = nodeText(node).trim().replace(/\s+/g, " ");
       const title = normaliseTitle(heading);
       current = { title, heading, line: node.position!.start.line, nodes: [], markdown: "" };
-      // duplicate titles: first one wins
-      if (!sections.has(title)) {
+      firstSectionLine ??= current.line;
+      // duplicate titles: first one wins, the repeat is reported to the caller
+      const first = sections.get(title);
+      if (!first) {
         sections.set(title, current);
         starts.push(current);
+      } else {
+        duplicates.push({ title, heading, line: current.line, firstLine: first.line });
       }
       continue;
     }
@@ -67,7 +79,7 @@ export function splitSections(
     section.markdown = lines.slice(section.line - 1 - offset, end - offset).join("\n").trimEnd();
   });
 
-  return { sections, preamble };
+  return { sections, preamble, duplicates, firstSectionLine };
 }
 
 export function readTable(

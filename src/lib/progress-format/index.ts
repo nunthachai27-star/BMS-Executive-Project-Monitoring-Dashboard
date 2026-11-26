@@ -18,9 +18,21 @@ interface Group {
 export function parseProgressReport(markdown: string): ParseResult {
   const src = normalise(markdown);
   const fm = parseFrontMatter(src);
-  const { sections } = splitSections(fm.body, fm.bodyStartLine);
+  const { sections, duplicates, firstSectionLine } = splitSections(fm.body, fm.bodyStartLine);
   const groups: Group[] = [];
   const missing: Diagnostic[] = [];
+  const dupWarnings: Diagnostic[] = [];
+
+  for (const d of duplicates) {
+    const known = KNOWN.includes(d.title);
+    (known ? missing : dupWarnings).push({
+      line: d.line,
+      code: "SECTION_DUPLICATE",
+      message: `หัวข้อ "## ${d.heading}" ซ้ำ (พบที่บรรทัด ${d.firstLine} และบรรทัด ${d.line}) ${
+        known ? "ให้รวมเนื้อหาไว้ในหัวข้อเดียวหรือลบหัวข้อที่ซ้ำ" : "ระบบใช้หัวข้อแรกและไม่นับหัวข้อที่ซ้ำ"
+      }`,
+    });
+  }
 
   for (const [key, label] of [
     ["phases", "Phases"],
@@ -75,14 +87,21 @@ export function parseProgressReport(markdown: string): ParseResult {
 
   groups.sort((a, b) => a.line - b.line);
   const errors = [...fm.errors, ...missing, ...groups.flatMap((g) => g.errors)];
-  const warnings = groups.flatMap((g) => g.warnings);
+  const warnings = [...dupWarnings, ...groups.flatMap((g) => g.warnings)];
 
   if (errors.length > 0 || !fm.meta || !progress || !summary) {
     return { report: null, errors, warnings };
   }
 
-  const firstH2 = /^## /m.exec(fm.body);
-  const preambleMarkdown = (firstH2 ? fm.body.slice(0, firstH2.index) : fm.body).trim();
+  // cut at the first section heading's AST position (a "## " inside a code fence is not a heading)
+  const preambleMarkdown = (
+    firstSectionLine === null
+      ? fm.body
+      : fm.body
+          .split("\n")
+          .slice(0, firstSectionLine - fm.bodyStartLine)
+          .join("\n")
+  ).trim();
 
   return {
     report: {

@@ -38,6 +38,7 @@ cp .env.example .env
 #   AUTH_URL        URL ที่ผู้ใช้เปิดจริง เช่น https://progress.example.com
 #   APP_PORT        พอร์ตของแอปบนเครื่อง host (ค่าเริ่มต้น 3100)
 #   APP_BIND        ที่อยู่ที่เปิดพอร์ต (ค่าเริ่มต้น 0.0.0.0; ตั้งเป็น 127.0.0.1 เมื่อรันหลัง reverse proxy)
+#   TRUST_PROXY     ตั้งเป็น 1 เฉพาะเมื่อรันหลัง reverse proxy ที่ต่อ IP ลูกค้าท้าย X-Forwarded-For (ใช้จำกัดการ login ต่อ IP; ค่าเริ่มต้นปิด)
 #   ADMIN_USERNAME / ADMIN_PASSWORD  ใช้สร้าง ADMIN คนแรกเมื่อตารางผู้ใช้ยังว่าง (รหัสผ่าน 8–72 ไบต์ ห้ามขึ้นต้นด้วย change-me; ตั้งเองเท่านั้น)
 docker compose up --build -d
 ```
