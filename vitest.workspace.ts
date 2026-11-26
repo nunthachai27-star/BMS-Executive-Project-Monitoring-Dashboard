@@ -16,7 +16,8 @@ export default defineWorkspace([
       globalSetup: ["tests/integration/setup.ts"],
       pool: "forks",
       poolOptions: { forks: { singleFork: true } },
-      fileParallelism: false,
+      // singleFork already serialises test files
+      // (fileParallelism is not a valid per-project option in vitest 2.1)
       testTimeout: 30000,
     },
   },
