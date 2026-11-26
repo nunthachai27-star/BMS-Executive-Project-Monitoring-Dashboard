@@ -1,0 +1,329 @@
+import { prisma } from "@/lib/prisma";
+import type { Diagnostic, ParsedReport, Severity, WorkStatus } from "@/lib/progress-format";
+import {
+  decisionRequired,
+  departmentStatus,
+  displayRisk,
+  displayStatus,
+  kpiBucket,
+  type DeptStatus,
+  type DisplayStatus,
+  type KpiBucket,
+} from "@/lib/rules";
+import { currentWeekKey, formatWeekThai, todayBangkok, weekRange } from "@/lib/week";
+
+export interface WeekFilters {
+  department?: number;
+  manager?: number;
+  status?: KpiBucket;
+}
+
+export interface WorkRow {
+  workId: string;
+  title: string;
+  department: { id: number; name: string };
+  manager: { id: number; name: string };
+  ownerName: string;
+  reportId: number;
+  reportWeek: string;
+  submittedThisWeek: boolean;
+  status: DisplayStatus;
+  bucket: KpiBucket;
+  risk: Severity;
+  decisionRequired: boolean;
+  progress: number;
+  dueDate: string;
+  impact: string | null;
+  nextAction: string | null;
+  problem: string;
+}
+
+type Bucket = Exclude<KpiBucket, "EXCLUDED">;
+
+export interface WeekView {
+  week: string;
+  label: string;
+  range: { start: string; end: string };
+  lastUpdated: string | null;
+  kpi: {
+    total: number;
+    inProgress: number;
+    done: number;
+    notStarted: number;
+    late: number;
+    highRisk: number;
+    decisionRequired: number;
+    managersNotSubmitted: number;
+    worksNotSubmitted: number;
+  };
+  donut: Record<Bucket, number>;
+  byDepartment: {
+    id: number;
+    name: string;
+    total: number;
+    inProgress: number;
+    notStarted: number;
+    highRisk: number;
+    late: number;
+    done: number;
+    status: DeptStatus;
+  }[];
+  riskCounts: Record<Severity, number>;
+  attention: WorkRow[];
+  managers: {
+    id: number;
+    name: string;
+    department: string;
+    total: number;
+    risky: number;
+    notStarted: number;
+    reportedAll: boolean;
+  }[];
+  works: WorkRow[];
+}
+
+const RISK_ORDER: Record<Severity, number> = { CRITICAL: 0, HIGH: 1, MEDIUM: 2, LOW: 3 };
+const round1 = (n: number) => Math.round(n * 10) / 10;
+const ymd = (d: Date) => d.toISOString().slice(0, 10);
+
+const reportSelect = {
+  id: true,
+  weekKey: true,
+  version: true,
+  isLatest: true,
+  status: true,
+  risk: true,
+  dueDate: true,
+  progressComputed: true,
+  decisionPending: true,
+  maxOpenIssueImpact: true,
+  parsed: true,
+  warnings: true,
+  submittedAt: true,
+  submittedBy: { select: { displayName: true } },
+} as const;
+
+const workInclude = {
+  department: true,
+  manager: { select: { id: true, displayName: true, department: { select: { name: true } } } },
+} as const;
+
+type WorkWith = {
+  workId: string;
+  title: string;
+  ownerName: string;
+  department: { id: number; name: string };
+  manager: { id: number; displayName: string };
+};
+type ReportWith = {
+  id: number;
+  weekKey: string;
+  status: string;
+  risk: string;
+  dueDate: Date;
+  progressComputed: number;
+  decisionPending: number;
+  maxOpenIssueImpact: string | null;
+  parsed: unknown;
+};
+
+function toRow(work: WorkWith, r: ReportWith, week: string, today: string): WorkRow {
+  const parsed = r.parsed as ParsedReport;
+  const status = r.status as WorkStatus;
+  const due = ymd(r.dueDate);
+  const shown = displayStatus(status, due, today);
+  return {
+    workId: work.workId,
+    title: work.title,
+    department: { id: work.department.id, name: work.department.name },
+    manager: { id: work.manager.id, name: work.manager.displayName },
+    ownerName: work.ownerName,
+    reportId: r.id,
+    reportWeek: r.weekKey,
+    submittedThisWeek: r.weekKey === week,
+    status: shown,
+    bucket: kpiBucket(shown),
+    risk: displayRisk(r.risk as Severity, r.maxOpenIssueImpact as Severity | null),
+    decisionRequired: decisionRequired(status, r.decisionPending),
+    progress: round1(r.progressComputed),
+    dueDate: due,
+    impact: parsed?.meta?.impact ?? null,
+    nextAction: parsed?.summary?.nextActions?.find((a) => !a.done)?.text ?? null,
+    problem: parsed?.summary?.problem ?? "",
+  };
+}
+
+const isHigh = (r: Severity) => r === "HIGH" || r === "CRITICAL";
+
+export async function getWeekView(week: string, filters: WeekFilters, now: Date): Promise<WeekView> {
+  const range = weekRange(week);
+  const today = todayBangkok(now) < range.end ? todayBangkok(now) : range.end;
+
+  const works = await prisma.work.findMany({
+    where: {
+      active: true,
+      ...(filters.department !== undefined ? { departmentId: filters.department } : {}),
+      ...(filters.manager !== undefined ? { managerId: filters.manager } : {}),
+    },
+    include: {
+      ...workInclude,
+      reports: { where: { isLatest: true, weekKey: { lte: week } }, orderBy: { weekKey: "desc" }, take: 1, select: reportSelect },
+    },
+    orderBy: { workId: "asc" },
+  });
+
+  const picked: { row: WorkRow; submittedAt: Date; managerDept: string | null }[] = [];
+  for (const w of works) {
+    const r = w.reports[0];
+    if (!r) continue;
+    if ((r.status === "DONE" || r.status === "CANCELLED") && r.weekKey < week) continue;
+    picked.push({ row: toRow(w, r, week, today), submittedAt: r.submittedAt, managerDept: w.manager.department?.name ?? null });
+  }
+
+  const shown = filters.status ? picked.filter((p) => p.row.bucket === filters.status) : picked;
+  const rows = shown.map((p) => p.row);
+  const counted = rows.filter((r) => r.bucket !== "EXCLUDED");
+
+  const donut: Record<Bucket, number> = { NOT_STARTED: 0, IN_PROGRESS: 0, WAITING_DECISION: 0, DONE: 0, LATE: 0 };
+  const riskCounts: Record<Severity, number> = { LOW: 0, MEDIUM: 0, HIGH: 0, CRITICAL: 0 };
+  for (const r of counted) {
+    donut[r.bucket as Bucket]++;
+    riskCounts[r.risk]++;
+  }
+
+  const notSubmitted = counted.filter((r) => !r.submittedThisWeek);
+  const kpi = {
+    total: counted.length,
+    inProgress: donut.IN_PROGRESS,
+    done: donut.DONE,
+    notStarted: donut.NOT_STARTED,
+    late: donut.LATE,
+    highRisk: counted.filter((r) => isHigh(r.risk)).length,
+    decisionRequired: counted.filter((r) => r.decisionRequired).length,
+    managersNotSubmitted: new Set(notSubmitted.map((r) => r.manager.id)).size,
+    worksNotSubmitted: notSubmitted.length,
+  };
+
+  const deptWhere = await prisma.department.findMany({
+    where: { active: true, ...(filters.department !== undefined ? { id: filters.department } : {}) },
+    orderBy: { name: "asc" },
+  });
+  const byDepartment = deptWhere.map((d) => {
+    const ws = counted.filter((r) => r.department.id === d.id);
+    return {
+      id: d.id,
+      name: d.name,
+      total: ws.length,
+      inProgress: ws.filter((r) => r.bucket === "IN_PROGRESS").length,
+      notStarted: ws.filter((r) => r.bucket === "NOT_STARTED").length,
+      highRisk: ws.filter((r) => isHigh(r.risk)).length,
+      late: ws.filter((r) => r.bucket === "LATE").length,
+      done: ws.filter((r) => r.bucket === "DONE").length,
+      status: departmentStatus(ws),
+    };
+  });
+
+  const attention = counted
+    .filter((r) => r.bucket === "NOT_STARTED" || isHigh(r.risk) || r.status === "LATE" || r.decisionRequired)
+    .sort((a, b) => RISK_ORDER[a.risk] - RISK_ORDER[b.risk] || a.dueDate.localeCompare(b.dueDate));
+
+  const mgrMap = new Map<number, WeekView["managers"][number]>();
+  for (const p of shown) {
+    const r = p.row;
+    if (r.bucket === "EXCLUDED") continue;
+    let m = mgrMap.get(r.manager.id);
+    if (!m) {
+      m = {
+        id: r.manager.id,
+        name: r.manager.name,
+        department: p.managerDept ?? r.department.name,
+        total: 0,
+        risky: 0,
+        notStarted: 0,
+        reportedAll: true,
+      };
+      mgrMap.set(r.manager.id, m);
+    }
+    m.total++;
+    if (isHigh(r.risk)) m.risky++;
+    if (r.bucket === "NOT_STARTED") m.notStarted++;
+    if (!r.submittedThisWeek) m.reportedAll = false;
+  }
+  const managers = [...mgrMap.values()].sort((a, b) => a.name.localeCompare(b.name));
+
+  const last = shown.reduce<Date | null>((acc, p) => (acc === null || p.submittedAt > acc ? p.submittedAt : acc), null);
+
+  return {
+    week,
+    label: formatWeekThai(week),
+    range,
+    lastUpdated: last ? last.toISOString() : null,
+    kpi,
+    donut,
+    byDepartment,
+    riskCounts,
+    attention,
+    managers,
+    works: rows,
+  };
+}
+
+export async function getWorkDetail(workId: string, now: Date = new Date()): Promise<{
+  work: WorkRow;
+  history: { week: string; version: number; progress: number; submittedAt: string; submittedBy: string; reportId: number }[];
+  latest: ParsedReport;
+  warnings: Diagnostic[];
+} | null> {
+  const w = await prisma.work.findUnique({
+    where: { workId },
+    include: {
+      ...workInclude,
+      reports: { orderBy: [{ weekKey: "desc" }, { version: "desc" }], select: reportSelect },
+    },
+  });
+  if (!w || w.reports.length === 0) return null;
+  const latestReport = w.reports.find((r) => r.isLatest) ?? w.reports[0];
+  const week = currentWeekKey(now);
+  const today = todayBangkok(now);
+  return {
+    work: toRow(w, latestReport, week, today),
+    history: w.reports.map((r) => ({
+      week: r.weekKey,
+      version: r.version,
+      progress: round1(r.progressComputed),
+      submittedAt: r.submittedAt.toISOString(),
+      submittedBy: r.submittedBy.displayName,
+      reportId: r.id,
+    })),
+    latest: latestReport.parsed as unknown as ParsedReport,
+    warnings: (latestReport.warnings ?? []) as unknown as Diagnostic[],
+  };
+}
+
+export async function getSubmissionGrid(
+  weeks: string[],
+): Promise<{ workId: string; title: string; manager: string; cells: Record<string, "SUBMITTED" | "MISSING" | "CLOSED" | "NOT_YET"> }[]> {
+  const works = await prisma.work.findMany({
+    where: { active: true },
+    include: {
+      manager: { select: { displayName: true } },
+      reports: { where: { isLatest: true }, select: { weekKey: true, status: true } },
+    },
+    orderBy: { workId: "asc" },
+  });
+  return works.map((w) => {
+    const byWeek = new Map(w.reports.map((r) => [r.weekKey, r.status]));
+    const first = w.reports.reduce<string | null>((a, r) => (a === null || r.weekKey < a ? r.weekKey : a), null);
+    const closedAt = w.reports
+      .filter((r) => r.status === "DONE" || r.status === "CANCELLED")
+      .reduce<string | null>((a, r) => (a === null || r.weekKey < a ? r.weekKey : a), null);
+    const cells: Record<string, "SUBMITTED" | "MISSING" | "CLOSED" | "NOT_YET"> = {};
+    for (const wk of weeks) {
+      if (byWeek.has(wk)) cells[wk] = "SUBMITTED";
+      else if (first === null || wk < first) cells[wk] = "NOT_YET";
+      else if (closedAt !== null && wk > closedAt) cells[wk] = "CLOSED";
+      else cells[wk] = "MISSING";
+    }
+    return { workId: w.workId, title: w.title, manager: w.manager.displayName, cells };
+  });
+}
