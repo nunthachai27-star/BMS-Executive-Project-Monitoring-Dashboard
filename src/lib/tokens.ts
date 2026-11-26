@@ -17,7 +17,7 @@ export async function createToken(
 
 export async function verifyToken(
   token: string,
-): Promise<{ id: number; role: Role; departmentId: number | null } | null> {
+): Promise<{ id: number; username: string; role: Role; departmentId: number | null } | null> {
   if (!token.startsWith("bmsp_")) return null;
   const row = await prisma.apiToken.findUnique({
     where: { tokenHash: hashToken(token) },
@@ -28,7 +28,7 @@ export async function verifyToken(
   prisma.apiToken
     .update({ where: { id: row.id }, data: { lastUsedAt: new Date() } })
     .catch(() => {});
-  return { id: row.user.id, role: row.user.role, departmentId: row.user.departmentId };
+  return { id: row.user.id, username: row.user.username, role: row.user.role, departmentId: row.user.departmentId };
 }
 
 export async function revokeToken(userId: number, tokenId: number): Promise<boolean> {

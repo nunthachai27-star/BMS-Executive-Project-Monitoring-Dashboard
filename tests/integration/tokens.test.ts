@@ -42,7 +42,7 @@ describe("tokens", () => {
     const u = await mkUser();
     const { id, token } = await createToken(u.id, "t");
     const v = await verifyToken(token);
-    expect(v).toEqual({ id: u.id, role: "MANAGER", departmentId: null });
+    expect(v).toEqual({ id: u.id, username: "mgr", role: "MANAGER", departmentId: null });
     await new Promise((r) => setTimeout(r, 100));
     expect((await prisma.apiToken.findUniqueOrThrow({ where: { id } })).lastUsedAt).not.toBeNull();
 

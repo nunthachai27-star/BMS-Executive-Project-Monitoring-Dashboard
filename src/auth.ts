@@ -2,20 +2,9 @@
  * builds its own instance from auth.config.ts. */
 import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
-import bcrypt from "bcryptjs";
 import { authConfig } from "./auth.config";
 import { prisma } from "./lib/prisma";
-
-async function checkPassword(username: string, password: string) {
-  if (!username || !password) return null;
-  const user = await prisma.user.findUnique({ where: { username } });
-  // Compare even when the user is missing so timing does not reveal usernames.
-  const hash =
-    user?.passwordHash ?? "$2a$12$invalidinvalidinvalidinvalidinvalidinvalidinvalidinvalidinv";
-  const ok = await bcrypt.compare(password, hash);
-  if (!ok || !user || !user.active) return null;
-  return user;
-}
+import { checkPassword } from "./lib/credentials";
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   ...authConfig,
