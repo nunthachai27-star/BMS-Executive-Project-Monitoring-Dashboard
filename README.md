@@ -34,17 +34,31 @@ npm run build                     # ตรวจ build (prebuild จะ copy doc
 ```bash
 cp .env.example .env
 # ตั้งค่าใน .env:
-#   AUTH_SECRET     (จำเป็น: openssl rand -base64 32 — ถ้าว่าง container จะไม่ start)
+#   AUTH_SECRET     (จำเป็น ยาว >= 32 ตัวอักษร และห้ามขึ้นต้นด้วย change-me: openssl rand -base64 32 — ถ้าไม่ผ่าน container จะไม่ start)
 #   AUTH_URL        URL ที่ผู้ใช้เปิดจริง เช่น https://progress.example.com
 #   APP_PORT        พอร์ตของแอปบนเครื่อง host (ค่าเริ่มต้น 3100)
-#   ADMIN_USERNAME / ADMIN_PASSWORD  ใช้สร้าง ADMIN คนแรกเมื่อตารางผู้ใช้ยังว่าง (รหัสผ่านอย่างน้อย 8 ตัว)
+#   APP_BIND        ที่อยู่ที่เปิดพอร์ต (ค่าเริ่มต้น 0.0.0.0; ตั้งเป็น 127.0.0.1 เมื่อรันหลัง reverse proxy)
+#   ADMIN_USERNAME / ADMIN_PASSWORD  ใช้สร้าง ADMIN คนแรกเมื่อตารางผู้ใช้ยังว่าง (รหัสผ่าน 8–72 ไบต์ ห้ามขึ้นต้นด้วย change-me; ตั้งเองเท่านั้น)
 docker compose up --build -d
 ```
 
-ลำดับตอน start ของ container `app`: รอ DB, `prisma db push --skip-generate`, seed ฝ่าย, สร้าง admin คนแรก, `next start`
+ลำดับตอน start ของ container `app`: ตรวจ AUTH_SECRET, รอ DB (สูงสุด 30 ครั้ง x 2 วินาที), `prisma db push --skip-generate` (ครั้งเดียว ถ้าล้มเหลวจะหยุดพร้อมข้อความ), seed ฝ่าย, สร้าง admin คนแรก, `next start`
 ข้อมูลเก็บใน volume `bmsprog-db` (ไม่หายเมื่อ `docker compose down`; ลบข้อมูลด้วย `down -v`)
 
 หมายเหตุ: ถ้า `APP_PORT` ชนกับพอร์ตที่ระบบปฏิบัติการสงวนไว้ (Windows) ให้เปลี่ยนเป็นพอร์ตอื่น
+
+## ย้ายไปใช้ prisma migrate
+
+ตอนนี้ container ใช้ `prisma db push` ซึ่งไม่เก็บประวัติและจะหยุด (exit 1) เมื่อการเปลี่ยน schema อาจทำให้ข้อมูลหาย
+ก่อนการเปลี่ยน schema แบบทำลายข้อมูลครั้งแรก ให้ทำ baseline migration:
+
+```bash
+mkdir -p prisma/migrations/0_init
+npx prisma migrate diff --from-empty --to-schema-datamodel prisma/schema.prisma --script > prisma/migrations/0_init/migration.sql
+npx prisma migrate resolve --applied 0_init   # กับฐานข้อมูลที่ใช้งานอยู่
+```
+
+จากนั้นเปลี่ยน `docker-entrypoint.sh` ให้ใช้ `prisma migrate deploy` แทน `prisma db push`
 
 ## สร้างและจัดการผู้ใช้
 

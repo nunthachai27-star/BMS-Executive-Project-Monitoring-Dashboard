@@ -2,16 +2,32 @@
 # Wait for Postgres, sync the schema, seed, bootstrap the first admin, start Next.
 set -e
 
-if [ -z "$AUTH_SECRET" ]; then
-  echo "[entrypoint] ERROR: AUTH_SECRET is not set. Set it in .env (e.g. openssl rand -base64 32)." >&2
+case "$AUTH_SECRET" in
+  "" | change-me*)
+    echo "[entrypoint] ERROR: AUTH_SECRET is not set or is a placeholder (change-me...). Generate one with: openssl rand -base64 32" >&2
+    exit 1 ;;
+esac
+if [ "${#AUTH_SECRET}" -lt 32 ]; then
+  echo "[entrypoint] ERROR: AUTH_SECRET must be at least 32 characters. Generate one with: openssl rand -base64 32" >&2
   exit 1
 fi
 
-echo "[entrypoint] syncing schema (waits for db)..."
-until npx prisma db push --skip-generate; do
-  echo "[entrypoint] database not ready — retrying in 2s..."
+echo "[entrypoint] waiting for database..."
+tries=0
+until echo 'SELECT 1' | npx prisma db execute --stdin --schema prisma/schema.prisma >/dev/null 2>&1; do
+  tries=$((tries + 1))
+  if [ "$tries" -ge 30 ]; then
+    echo "[entrypoint] ERROR: database not reachable after 30 tries (60s)." >&2
+    exit 1
+  fi
   sleep 2
 done
+
+echo "[entrypoint] syncing schema..."
+if ! npx prisma db push --skip-generate; then
+  echo "[entrypoint] ERROR: schema push failed — destructive change? create a baseline migration, see README (section: Moving to prisma migrate)." >&2
+  exit 1
+fi
 
 echo "[entrypoint] seeding departments (idempotent)..."
 npx tsx prisma/seed.ts

@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import fs from "node:fs";
+import matter from "gray-matter";
 import path from "node:path";
 import { parseFrontMatter } from "@/lib/progress-format/frontmatter";
 
@@ -81,5 +82,13 @@ describe("parseFrontMatter", () => {
     );
     expect(r.errors.map((e) => e.code)).toEqual(["ENUM_INVALID", "ENUM_INVALID"]);
     expect(r.meta).toBeNull();
+  });
+});
+
+describe("gray-matter cache", () => {
+  it("does not retain parsed inputs", () => {
+    const before = Object.keys((matter as unknown as { cache: object }).cache).length;
+    for (let i = 0; i < 5; i++) parseFrontMatter(`---\nformat: bms-progress/1\nwork_id: HF-${i}-X\n---\nbody ${i}\n`);
+    expect(Object.keys((matter as unknown as { cache: object }).cache).length).toBe(before);
   });
 });

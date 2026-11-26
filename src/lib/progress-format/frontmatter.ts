@@ -128,7 +128,8 @@ export function parseFrontMatter(src: string): {
 
   let data: Record<string, unknown>;
   try {
-    data = matter(text).data;
+    // empty options object: gray-matter only caches (forever) when called without options
+    data = matter(text, {}).data;
   } catch (e) {
     return {
       meta: null,

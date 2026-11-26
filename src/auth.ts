@@ -4,7 +4,7 @@ import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import { authConfig } from "./auth.config";
 import { prisma } from "./lib/prisma";
-import { checkPassword } from "./lib/credentials";
+import { authenticateLogin, clientIp } from "./lib/credentials";
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   ...authConfig,
@@ -15,10 +15,11 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         username: { label: "Username", type: "text" },
         password: { label: "Password", type: "password" },
       },
-      async authorize(creds) {
-        const user = await checkPassword(
+      async authorize(creds, request) {
+        const user = await authenticateLogin(
           String(creds?.username || ""),
           String(creds?.password || ""),
+          clientIp(request),
         );
         if (!user) return null;
         await prisma.user

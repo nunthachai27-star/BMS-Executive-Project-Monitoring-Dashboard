@@ -12,9 +12,9 @@ const attempts = new Map<string, number[]>();
  * Atomically (synchronously) count an attempt. Returns false when the window already
  * holds MAX_ATTEMPTS. Call BEFORE any await so concurrent requests cannot all pass.
  */
-export function reserveAttempt(key: string, now = Date.now()): boolean {
+export function reserveAttempt(key: string, now = Date.now(), max = MAX_ATTEMPTS): boolean {
   const list = (attempts.get(key) ?? []).filter((t) => now - t < WINDOW_MS);
-  if (list.length >= MAX_ATTEMPTS) {
+  if (list.length >= max) {
     attempts.set(key, list);
     return false;
   }

@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { HttpError } from "@/lib/session";
 import { withErrors } from "@/lib/http";
 import { hashPassword, passwordSchema } from "@/lib/password";
+import { updateUser } from "@/server/users";
 import { assertActiveDepartment, isUniqueViolation, parseBody, requireAdmin } from "@/lib/admin";
 
 export const dynamic = "force-dynamic";
@@ -73,23 +74,7 @@ export const PATCH = withErrors(async (req: Request) => {
   }
   if (!(await prisma.user.findUnique({ where: { id: b.id } }))) throw new HttpError(404, "user not found");
   if (b.departmentId != null) await assertActiveDepartment(b.departmentId);
-  const revoke = b.password !== undefined || b.active === false;
   // Password reset / deactivation also bumps sessionVersion and revokes API tokens, atomically.
-  const [user] = await prisma.$transaction([
-    prisma.user.update({
-      where: { id: b.id },
-      data: {
-        role: b.role,
-        departmentId: b.departmentId,
-        active: b.active,
-        passwordHash: b.password ? await hashPassword(b.password) : undefined,
-        sessionVersion: revoke ? { increment: 1 } : undefined,
-      },
-      select,
-    }),
-    ...(revoke
-      ? [prisma.apiToken.updateMany({ where: { userId: b.id, revokedAt: null }, data: { revokedAt: new Date() } })]
-      : []),
-  ]);
+  const user = await updateUser(b.id, b);
   return Response.json({ user });
 });

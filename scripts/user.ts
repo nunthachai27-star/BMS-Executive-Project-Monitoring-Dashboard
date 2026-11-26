@@ -4,13 +4,11 @@
  *   npm run user disable <username>
  * USER_PASSWORD env var may be used instead of the prompt (non-interactive).
  */
-import { PrismaClient, Role } from "@prisma/client";
-import bcrypt from "bcryptjs";
+import { Role } from "@prisma/client";
+import { prisma } from "../src/lib/prisma";
+import { hashPassword, passwordSchema } from "../src/lib/password";
+import { deactivateUser, setPassword } from "../src/server/users";
 import * as readline from "node:readline";
-
-const prisma = new PrismaClient();
-const COST = 12;
-const MIN_LENGTH = 8;
 
 function fail(msg: string): never {
   console.error(`[user] ${msg}`);
@@ -35,7 +33,8 @@ function promptPassword(label: string): Promise<string> {
 
 async function readPassword(): Promise<string> {
   const pw = process.env.USER_PASSWORD ?? (await promptPassword("รหัสผ่าน: "));
-  if (pw.length < MIN_LENGTH) fail(`รหัสผ่านต้องยาวอย่างน้อย ${MIN_LENGTH} ตัวอักษร`);
+  const r = passwordSchema.safeParse(pw);
+  if (!r.success) fail(r.error.issues[0].message);
   return pw;
 }
 
@@ -56,7 +55,7 @@ async function main() {
       await prisma.user.create({
         data: {
           username,
-          passwordHash: await bcrypt.hash(await readPassword(), COST),
+          passwordHash: await hashPassword(await readPassword()),
           displayName: username,
           role: role as Role,
           departmentId,
@@ -67,18 +66,17 @@ async function main() {
     }
     case "passwd": {
       if (!username) fail("ใช้: npm run user passwd <username>");
-      if (!(await prisma.user.findUnique({ where: { username } }))) fail(`ไม่พบผู้ใช้ "${username}"`);
-      await prisma.user.update({
-        where: { username },
-        data: { passwordHash: await bcrypt.hash(await readPassword(), COST) },
-      });
+      const target = await prisma.user.findUnique({ where: { username } });
+      if (!target) fail(`ไม่พบผู้ใช้ "${username}"`);
+      await setPassword(target.id, await readPassword());
       console.log(`[user] เปลี่ยนรหัสผ่านของ "${username}" แล้ว`);
       break;
     }
     case "disable": {
       if (!username) fail("ใช้: npm run user disable <username>");
-      if (!(await prisma.user.findUnique({ where: { username } }))) fail(`ไม่พบผู้ใช้ "${username}"`);
-      await prisma.user.update({ where: { username }, data: { active: false } });
+      const target = await prisma.user.findUnique({ where: { username } });
+      if (!target) fail(`ไม่พบผู้ใช้ "${username}"`);
+      await deactivateUser(target.id);
       console.log(`[user] ปิดการใช้งานของ "${username}" แล้ว`);
       break;
     }
