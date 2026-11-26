@@ -4,6 +4,7 @@ work_id: HF-ATLAS-RAM
 title: Atlas HomeCare – Risk & Alert Map
 department: Health Flow
 project: Atlas HomeCare
+workstream: Product Development
 owner: Nuntachai
 co_owners: [HealthFlow Dev]
 report_date: 2026-11-26
@@ -21,15 +22,15 @@ impact: กระทบ Go-live 20 ธ.ค. — SLA และ Escalation ยั�
 
 ## Phases
 
-| Phase | Weight | Progress |
-|---|---:|---:|
-| Requirement | 10 | 100 |
-| Design | 10 | 100 |
-| Development | 40 | 70 |
-| Integration | 15 | 50 |
-| Testing | 15 | 30 |
-| UAT | 5 | 0 |
-| Production | 5 | 0 |
+| Phase | Weight | Progress | Start | End |
+|---|---:|---:|---|---|
+| Requirement | 10 | 100 | 2026-11-01 | 2026-11-05 |
+| Design | 10 | 100 | 2026-11-04 | 2026-11-10 |
+| Development | 40 | 70 | 2026-11-08 | 2026-12-04 |
+| Integration | 15 | 50 | 2026-11-20 | 2026-12-08 |
+| Testing | 15 | 30 | 2026-11-25 | 2026-12-11 |
+| UAT | 5 | 0 | 2026-12-12 | 2026-12-17 |
+| Production | 5 | 0 | 2026-12-18 | 2026-12-20 |
 
 ## Tasks
 
@@ -43,7 +44,7 @@ impact: กระทบ Go-live 20 ธ.ค. — SLA และ Escalation ยั�
 
 ### Development
 
-#### F01 Risk Map
+#### F01 Risk Map — ON_TRACK
 - [x] Map Component
 - [x] Patient Marker
 - [x] Risk Marker Color
@@ -52,7 +53,7 @@ impact: กระทบ Go-live 20 ธ.ค. — SLA และ Escalation ยั�
 - [ ] Heatmap
 - [ ] Real-time Update
 
-#### F02 Alert Engine
+#### F02 Alert Engine — AT_RISK
 - [x] Alert Rule Model
 - [x] BP Rule
 - [x] SpO2 Rule
@@ -61,7 +62,7 @@ impact: กระทบ Go-live 20 ธ.ค. — SLA และ Escalation ยั�
 - [ ] Overdue Visit Rule
 - [ ] Escalation Rule
 
-#### F03 Alert Queue
+#### F03 Alert Queue — AT_RISK
 - [x] Alert List
 - [x] Search
 - [x] Priority Filter
@@ -153,6 +154,33 @@ Risk Marker และ Alert Queue เสร็จ ทดสอบแล้ว 50
 - TC-014 Alert duplicated
 - TC-027 Heatmap incorrect location
 - TC-035 Assignment status not updated
+
+## This Week
+- [x] Risk Marker
+- [x] Alert Queue
+- [ ] Heatmap
+- [ ] Glucose Alert
+- [ ] Assignment
+
+## Next Week
+- [ ] SLA Monitoring
+- [ ] Case Manager Escalation
+- [ ] Integration Test
+- [ ] UAT Preparation
+
+## Release Readiness
+- [x] Requirement
+- [x] TLS
+- [x] UI Design
+- [ ] Development
+- [ ] API
+- [ ] Integration
+- [ ] Unit Test
+- [ ] Security Test
+- [ ] UAT
+- [ ] User Manual
+- [ ] Release Note
+- [ ] Production
 
 ## Change Log
 

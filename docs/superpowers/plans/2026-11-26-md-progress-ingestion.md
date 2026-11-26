@@ -365,24 +365,80 @@ Rules (spec 5.2.1): for each active Work, pick report with max `(weekKey, versio
 
 ---
 
-### Task 9: App shell + Executive Dashboard page
+### Task 14: Format extensions + health/workstream aggregation (runs before Task 9)
+
+> Added 2026-11-26 per ledger Ruling R8 (user's two reference screens). All new format fields are optional — existing files stay valid.
 
 **Files:**
-- Create: `src/app/layout.tsx`, `src/app/globals.css`, `src/app/(app)/layout.tsx`, `src/app/(app)/page.tsx`, components `WeekPicker`, `Filters`, `KpiCards`, `StatusDonut`, `DeptBar`, `RiskSummary`, `RiskTable`, `DeptSummary`, `ManagerSummary`, `StatusBadge`
-- Test: `tests/unit/components/dashboard.test.tsx` (Vitest + @testing-library/react + jsdom — add as devDeps)
+- Modify: `src/lib/progress-format/{types,frontmatter,phases,sections,index}.ts`, `prisma/schema.prisma`, `src/server/ingest.ts`, `src/server/weekView.ts`, `src/lib/rules.ts`, `tests/fixtures/example.md` (re-copy from `docs/templates/EXAMPLE-HF-ATLAS-RAM.md`)
+- Test: extend `tests/unit/progress-format/*.test.ts`, `tests/unit/rules.test.ts`, `tests/integration/{ingest,weekView}.test.ts`
 
 **Interfaces:**
-- Consumes: `getWeekView` (server component calls it directly), labels/colours from `rules.ts`.
-- Page reads `searchParams` `week`, `department`, `manager`, `status`; filters update the URL (no client state store).
-- Layout per TLS 7.1–7.6 and the `.dc.html` mockup: header (system name, `formatWeekThai`, date range in Thai, last updated, filters, Export button = `window.print()`), 8 KPI cards, donut + department bar + risk summary, attention table (งาน/ฝ่าย/ผู้รับผิดชอบ/สถานะ/Risk/ผลกระทบ/สิ่งที่ต้องทำ — rows link to Work Detail), department summary, manager summary (ไม่มีคะแนน). Nav: Dashboard, ส่งรายงาน, สถานะการส่ง, Admin (ADMIN only), โปรไฟล์, ออกจากระบบ.
-- Responsive: ≥1200 px desktop grid; 768–1199 iPad 2-column cards; <768 mobile — KPI 2-col grid, tables become cards (TLS 9.4/9.5). Print stylesheet hides nav/filters.
-- Empty state (no reports at all): message "ยังไม่มีรายงาน — ส่งไฟล์ .md ได้ที่เมนู ส่งรายงาน" with link.
+- Parser (PROGRESS-FORMAT §2 `workstream`, §3.1 Start/End, §3.2 module status, §3.6 pass rate, §3.7a/b):
+```ts
+export const MODULE_STATUSES = ['NOT_STARTED','IN_PROGRESS','ON_TRACK','AT_RISK','BLOCKED','DONE'] as const
+export type ModuleStatus = typeof MODULE_STATUSES[number]
+export interface ChecklistItem { text: string; done: boolean; line: number }
+// Meta: + workstream: string | null
+// PhaseResult: + start: string | null; end: string | null
+// PhaseResult.modules[i]: + status: ModuleStatus; statusExplicit: boolean   (name excludes the " — STATUS" suffix)
+// Testing: + passRateOfTotal: number | null   (passed/total*100)
+// ParsedReport: + thisWeek: ChecklistItem[]; nextWeek: ChecklistItem[]; releaseReadiness: { items: ChecklistItem[]; percent: number | null } | null
+```
+Module heading suffix split on the last ` — ` (em dash, spaces) only when the tail is a MODULE_STATUSES value (case-insensitive); an unknown ALL-CAPS tail → `ENUM_INVALID`; otherwise the whole text is the name. Derived status when absent: done===total>0 → DONE, done===0 → NOT_STARTED, else IN_PROGRESS. Start/End: bad date → `DATE_INVALID`, End < Start → `DATE_ORDER` (row line). Known sections add `this week`, `next week`, `release readiness` (checkbox lists via the existing hand-written list-item parser; no regex). Release percent = done/total*100, null when empty.
+- Schema: `Work.workstream String?` (set on create and update from `meta.workstream`); `Report.blockedIssues Int @default(0)` (count of issues with status BLOCKED).
+- `rules.ts`:
+```ts
+export type Health = 'DONE' | 'ON_TRACK' | 'AT_RISK' | 'BLOCKED' | 'NOT_STARTED' | 'EXCLUDED'
+export function workHealth(r: { bucket: KpiBucket; status: DisplayStatus; risk: Severity; blockedIssues: number }): Health
+export const HEALTH_LABEL: Record<Health, string>   // DONE 'Done', ON_TRACK 'On Track', AT_RISK 'At Risk', BLOCKED 'Blocked', NOT_STARTED 'Not Started', EXCLUDED 'ยกเลิก'
+```
+First match: EXCLUDED bucket → EXCLUDED; DONE bucket → DONE; `blockedIssues > 0` or status `WAITING_INFO` → BLOCKED; risk HIGH/CRITICAL or status LATE or `WAITING_DECISION` → AT_RISK; NOT_STARTED bucket → NOT_STARTED; else ON_TRACK.
+- `weekView.ts` additions (keep every existing field):
+```ts
+// WorkRow: + workstream: string /* 'อื่น ๆ' when null */; health: Health; blockedIssues: number
+// WeekView:
+//   health: { total: number; done: number; onTrack: number; atRisk: number; blocked: number; notStarted: number }  // over counted rows
+//   byWorkstream: { name: string; total: number; avgProgress: number /*1 dp*/; done: number; normal: number /*ON_TRACK+NOT_STARTED*/; risk: number /*AT_RISK+BLOCKED, not LATE*/; late: number }[]  // sorted by name, 'อื่น ๆ' last
+//   decisions: { workId: string; title: string; id: string; topic: string; options: string; owner: string; due: string | null; overdue: boolean }[]  // PENDING decisions of shown, counted rows; overdue = due < today; sorted overdue first then due asc
+// WeekFilters: + workstream?: string
+// getWorkDetail(...).work and history unchanged; latest: ParsedReport (now carries the new fields)
+```
 
-- [ ] **Step 1: Failing tests** (render components with a fixed `WeekView` fixture): `KpiCards` shows `9` under `งานทั้งหมด`; `RiskTable` renders one row per `attention` item with Thai status label `ล่าช้า` for LATE; `DeptSummary` shows `ต้องเร่งรัด` for URGENT; empty `WeekView` → empty-state text.
+- [ ] **Step 1: Failing tests**
+  - parser on the re-copied `example.md`: still `overall ≈ 49.907` and 3 warnings; `meta.workstream === 'Product Development'`; Development phase `start '2026-11-08'`, `end '2026-12-04'`; module `F02 Alert Engine` has `status 'AT_RISK'`, `statusExplicit true`, name without suffix; module `API` derived `IN_PROGRESS`; `thisWeek.length === 5` with 2 done; `nextWeek.length === 4`; `releaseReadiness.percent` toBeCloseTo 25; `testing.passRateOfTotal === 52.5`.
+  - `#### F09 X — URGENT` → `ENUM_INVALID`; `#### F10 Pre — post` (lower-case tail) → name `F10 Pre — post`, derived status; Phases `End` before `Start` → `DATE_ORDER`; template still 0 errors.
+  - `workHealth`: one case per rule incl. precedence (LATE + blockedIssues → BLOCKED; HIGH NOT_STARTED → AT_RISK).
+  - integration: submit example → `Work.workstream === 'Product Development'`, `Report.blockedIssues === 1`; week view `health.atRisk + health.blocked + ... === health.total`; `byWorkstream` sums to `kpi.total`; `decisions[0].id === 'DEC-001'`; `workstream` filter.
 - [ ] **Step 2:** Run → FAIL.
 - [ ] **Step 3:** Implement.
-- [ ] **Step 4:** Run → PASS. Manual: `npm run dev`, submit `example.md` via curl (Task 7), open `/` at 1440 px, 1024 px, 390 px widths — layout matches the three breakpoints; print preview hides nav.
-- [ ] **Step 5:** Commit `feat: executive dashboard page`.
+- [ ] **Step 4:** `npm test && npm run test:int && npx tsc --noEmit` → PASS.
+- [ ] **Step 5:** Commit `feat: optional format extensions, health and workstream aggregation`.
+
+---
+
+### Task 9: App shell + Overview page (Action Tracking)
+
+> Revised 2026-11-26 per Ruling R8: the overview follows the user's "HealthFlow Action Tracking" reference screen; the TLS department/manager view moves to a second tab.
+
+**Files:**
+- Modify: `src/app/(app)/layout.tsx`, `src/app/globals.css` (from Task 12 — replace the top bar with the sidebar)
+- Create: `src/app/(app)/page.tsx` (replace placeholder), `src/app/(app)/departments/page.tsx`, components `Sidebar`, `PageHeader`, `WeekPicker`, `HealthKpiCards`, `WorkstreamTable`, `BusinessPlaceholder`, `TopActionsTable`, `DecisionsPanel`, `HealthPill`, `ProgressBar`, `KpiCards`, `StatusDonut`, `DeptSummary`, `ManagerSummary`
+- Test: `tests/unit/components/dashboard.test.tsx` (Vitest + @testing-library/react + jsdom — add devDeps; add `tests/unit/**/*.test.tsx` to the unit project include)
+
+**Interfaces:**
+- Consumes: `getWeekView` (Task 8 + Task 14 fields), `HEALTH_LABEL`, `STATUS_LABEL_TH`, `DEPT_STATUS_LABEL_TH`, `RISK_COLOR`, `formatWeekThai`, `weekRange`, `getPageUser` (Task 12).
+- Shell: dark-blue left sidebar (brand "BMS Progress" + subtitle "Development Tracking"; items: หน้าแรก `/`, ภาพรวมรายฝ่าย `/departments`, ส่งรายงาน `/submit`, สถานะการส่ง `/submissions`, เอกสารรูปแบบ (.md) `/format`, Admin `/admin` ADMIN only; footer: user display name + role + โปรไฟล์ link + ออกจากระบบ `/logout`). Light grey content background, white rounded cards, Sarabun.
+- `/` (Overview) reads `searchParams` `week`, `workstream`: header (title "Action Tracking", subtitle "ระบบติดตามแผนงานและผลการดำเนินงาน", week select showing `formatWeekThai` + Thai date range, workstream select "ทุก Workstream", รีเฟรช button); row of 5 cards — งานทั้งหมด / เสร็จแล้ว / On Track / At Risk / Blocked, each with count + "งาน" + % of total (1 dp) and an icon colour (blue/green/blue/amber/red); card "ภาพรวมผลการดำเนินงานตาม Workstream" (rows: name, ProgressBar avgProgress %, counts สำเร็จ/ปกติ/เสี่ยง/ล่าช้า with coloured dots); card "ผลการดำเนินงานเชิงธุรกิจ" with `BusinessPlaceholder` boxes (รายได้, การใช้งานระบบ, Home Visit, แนวโน้มการเยี่ยมบ้าน) each saying "ยังไม่เชื่อมต่อแหล่งข้อมูล"; card "แผนงานสำคัญ (Top Action Items)" table: ID (work_id), งาน/โครงการ, Owner, ความคืบหน้า (bar + %), สถานะ (`HealthPill`), กำหนดเสร็จ (Thai short date with BE year, e.g. `20 ธ.ค. 69`) — rows exclude DONE/EXCLUDED, sorted dueDate asc, max 10 with "ดูทั้งหมด" toggle; each row links to `/works/[workId]`; card "ประเด็นที่ต้องการการตัดสินใจ (N เรื่อง)" listing `decisions` (topic + work title, overdue in red) with button "พิจารณา" → `/works/[workId]#decisions`.
+- `/departments` reads `week`, `department`, `manager`: 8 KPI cards (TLS 7.2), status donut, department summary (with `DEPT_STATUS_LABEL_TH`), manager summary (no score), attention table. Department rows link to `/departments?department=<id>`; manager rows to `?manager=<id>`.
+- Responsive: ≥1200 px grid as described; 768–1199 two columns; <768 single column, sidebar collapses to a top menu button, tables become cards. Print stylesheet hides sidebar/filters.
+- Empty state (no reports at all): "ยังไม่มีรายงาน — ส่งไฟล์ .md ได้ที่เมนู ส่งรายงาน" with link.
+
+- [ ] **Step 1: Failing tests** (render with a fixed `WeekView` fixture): `HealthKpiCards` shows count and `%` for each of the 5 cards (e.g. total 38, done 12 → `31.6%`); `WorkstreamTable` renders one row per workstream with its avgProgress `%`; `TopActionsTable` omits DONE rows, sorts by due date, shows `20 ธ.ค. 69` for `2026-12-20`; `DecisionsPanel` heading shows `(1 เรื่อง)` and links to `/works/HF-ATLAS-RAM#decisions`; `DeptSummary` shows `ต้องเร่งรัด` for URGENT; empty `WeekView` → empty-state text.
+- [ ] **Step 2:** Run → FAIL.
+- [ ] **Step 3:** Implement.
+- [ ] **Step 4:** Run → PASS; `npm run build` passes. Manual if feasible: dev server, submit `docs/templates/EXAMPLE-HF-ATLAS-RAM.md` (report_date set to today), open `/` at 1440/1024/390 px.
+- [ ] **Step 5:** Commit `feat: action tracking overview and department tab`.
 
 ---
 
@@ -405,23 +461,30 @@ Rules (spec 5.2.1): for each active Work, pick report with max `(weekKey, versio
 
 ---
 
-### Task 11: Work Detail, Department/Manager Detail, Submission status
+### Task 11: Project page (Development Progress) + Submission status
+
+> Revised 2026-11-26 per Ruling R8: the work page follows the user's "Atlas HomeCare – Development Progress" reference screen. Department/manager detail is covered by `/departments` filters (Task 9).
 
 **Files:**
-- Create: `src/app/(app)/works/[workId]/page.tsx`, `src/app/(app)/departments/[id]/page.tsx`, `src/app/(app)/managers/[id]/page.tsx`, `src/app/(app)/submissions/page.tsx`, `src/components/ProgressTrend.tsx`, `src/components/WorkList.tsx`
+- Create: `src/app/(app)/works/[workId]/page.tsx`, `src/app/(app)/works/[workId]/raw/route.ts`, `src/app/(app)/submissions/page.tsx`, components `ProgressRing`, `MilestoneStepper`, `FeatureTable`, `ChecklistCard`, `TestingCard`, `IssuesCard`, `ReadinessCard`, `PhaseTimeline`, `DecisionCard`, `SummaryCard`, `VersionHistory`, `SubmissionGrid`
 - Test: `tests/unit/components/detail.test.tsx`
 
 **Interfaces:**
-- Consumes: `getWorkDetail`, `getWeekView` (with department/manager filter), `getSubmissionGrid` (last 8 weeks ending at current).
-- Work Detail (TLS 14.2): header (title, work_id, department, manager, owner, dates, status badge, risk), progress trend line (one point per week, latest version), phase table computed vs declared with "ประเมินเอง" tag, Summary 4 blocks, Next Actions, Issues, Decisions, Testing (pass rate / executed), warnings of latest version, rendered extra sections + preamble, version history table (week, version, %, submitted by/at; link `?report=<id>` shows that version).
-- Department/Manager Detail: `WorkList` of that slice + the KPI cards.
-- Submissions: grid works × weeks with ✔ / ✘ / ปิดแล้ว / — ; filter by department.
+- Consumes: `getWorkDetail` (latest ParsedReport incl. Task 14 fields), `getSubmissionGrid(weeks, now)` (last 8 weeks ending at current), `HEALTH_LABEL`, `STATUS_LABEL_TH`, `weekRange`, `todayBangkok`.
+- Header: small label "Project Progress (Markdown)", title `<title> – Development Progress`, subtitle "ติดตามความคืบหน้างานพัฒนา (จากไฟล์ .md)"; right side: "อัปเดตล่าสุด" (latest submittedAt, Thai date-time BE), buttons **ดูไฟล์ .md** (opens `/works/[workId]/raw`, `text/plain; charset=utf-8`, auth required, `?report=<id>` for an older version) and **ส่งฉบับใหม่** (→ `/submit?work=<workId>`; Task 10 shows that work id as a hint). In-page anchor tabs: Progress, Feature, Issue, Test, Release, เอกสาร (.md).
+- Row 1: `ProgressRing` (overall %, colour by health) + facts (สถานะโครงการ = HealthPill, กำหนด Release = due_date Thai, Project Owner, ทีมพัฒนา = co_owners joined); `MilestoneStepper` — one step per phase in table order with computed % (done = green check at 100, current = first phase <100 in blue, later = grey; "ประเมินเอง" tag when selfAssessed).
+- Row 2: `FeatureTable` "ความคืบหน้ารายฟีเจอร์" — every module of every phase that has a module name: #, name, progress bar (done/total %), status pill (ModuleStatus labels: On Track / At Risk / In Progress / Blocked / Done / Not Started); `ChecklistCard` "งานที่กำลังดำเนินการ (This Week)" and "แผนสัปดาห์หน้า (Next Week)" (hidden when empty).
+- Row 3: `TestingCard` — ring with `passRateOfTotal` as the main figure labelled "Test Pass Rate", plus Passed/Failed/Pending/ทั้งหมด and secondary lines "ผ่านจากที่ทดสอบแล้ว x%" and "ทดสอบแล้ว y%"; `IssuesCard` (ID, issue, impact pill High/Medium/Low/Critical; RESOLVED hidden behind "แสดงที่แก้แล้ว"); `ReadinessCard` (two-column checklist + ring with percent; hidden when null).
+- Row 4: `PhaseTimeline` "แผน Timeline (แบบย่อ)" — Gantt across the min(start)..max(due_date, end) range by month, one bar per phase with dates, bar label = computed %, red dashed "วันนี้" line at `todayBangkok`, star marker "Release" at due_date; phases without dates listed below as "ไม่ได้ระบุช่วงเวลา"; if no phase has dates show "เพิ่มคอลัมน์ Start/End ในตาราง Phases เพื่อแสดง Timeline". `DecisionCard` (id `decisions`): each PENDING/DECIDED decision with options, owner, due; `SummaryCard`: bullets from Problem/Solution/Result + Next Action list.
+- Bottom: warnings of the latest version (`DiagnosticsList` from Task 10), extra sections + preamble rendered with react-markdown (no raw HTML), `VersionHistory` (week label, version, %, submitted by/at; link `?report=<id>`), and a progress trend sparkline (one point per week, latest version).
+- `?report=<id>` renders that version's parsed data (must belong to this work, else 404).
+- Submissions (`/submissions`): grid works × last 8 weeks with ✔ SUBMITTED / ✘ MISSING / ปิดแล้ว CLOSED / — NOT_YET; filter by department; work names link to the project page.
 
-- [ ] **Step 1: Failing tests**: phase table marks a `selfAssessed` phase with `ประเมินเอง`; `ProgressTrend` receives points sorted by week ascending; submissions grid renders `✘` for `MISSING`.
+- [ ] **Step 1: Failing tests**: `MilestoneStepper` marks the first phase below 100% as current and shows `ประเมินเอง` for a selfAssessed phase; `FeatureTable` renders `F02 Alert Engine` with `At Risk`; `TestingCard` shows `52.5%` main for 80/42/8/30 and `84%` secondary; `PhaseTimeline` with no dated phases shows the Start/End hint, and with dates renders one bar per dated phase; `ReadinessCard` shows `25%` for 3/12; `SubmissionGrid` renders `✘` for MISSING.
 - [ ] **Step 2:** Run → FAIL.
 - [ ] **Step 3:** Implement.
-- [ ] **Step 4:** Run → PASS. Manual: open `/works/HF-ATLAS-RAM`, check numbers match the CLI output (49.9%, 3 warnings).
-- [ ] **Step 5:** Commit `feat: work, department, manager detail and submission grid`.
+- [ ] **Step 4:** Run → PASS; `npm run build`. Manual if feasible: open `/works/HF-ATLAS-RAM` after submitting the example — 49.9%, 3 warnings, timeline with 7 bars.
+- [ ] **Step 5:** Commit `feat: project progress page and submission grid`.
 
 ---
 

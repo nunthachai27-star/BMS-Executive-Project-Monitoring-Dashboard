@@ -52,6 +52,7 @@ impact: กระทบกำหนด Go-live ของ รพ. นำร่อ
 | `title` | ✔ | ข้อความ | ชื่องาน |
 | `department` | ✔ | ชื่อฝ่ายที่มีในระบบ | เช่น `Health Flow`, `BMS Development`, `Smart Innovation` |
 | `project` | | ข้อความ | ชื่อโครงการใหญ่ที่งานนี้สังกัด |
+| `workstream` | | ข้อความ | กลุ่มงานสำหรับหน้าภาพรวม เช่น `Product Development`, `Implementation`, `Marketing` (ไม่ใส่ = `อื่น ๆ`) |
 | `owner` | ✔ | ข้อความ | ผู้รับผิดชอบหลัก |
 | `co_owners` | | รายการ `[a, b]` | ผู้ร่วมรับผิดชอบ |
 | `report_date` | ✔ | `YYYY-MM-DD` (ค.ศ.) | วันที่ของข้อมูลในรายงานนี้ ใช้หาสัปดาห์ที่รายงาน |
@@ -90,6 +91,9 @@ impact: กระทบกำหนด Go-live ของ รพ. นำร่อ
 | `## Issues` | | ปัญหาและ blocker |
 | `## Decisions` | | เรื่องที่ต้องให้ผู้บริหารตัดสินใจ |
 | `## Testing` | | ผลทดสอบ |
+| `## This Week` | | งานที่ทำในสัปดาห์นี้ (checkbox) |
+| `## Next Week` | | แผนสัปดาห์หน้า (checkbox) |
+| `## Release Readiness` | | รายการความพร้อมก่อน Release (checkbox — ระบบคำนวณ %) |
 | `## Change Log` | | ประวัติการแก้เอกสาร |
 
 ### 3.1 `## Phases` — ตาราง บังคับ
@@ -112,6 +116,14 @@ impact: กระทบกำหนด Go-live ของ รพ. นำร่อ
 - `Weight` — จำนวนเต็ม **รวมทุกแถวต้องได้ 100** (ใส่ `%` ต่อท้ายได้)
 - `Progress` — ไม่บังคับ เป็น % ที่ผู้ส่งประเมินเอง ระบบใช้ **เทียบ** กับค่าที่คำนวณได้
   (ถ้า phase นั้นไม่มี task เลย ระบบจะใช้ค่านี้แทน และติดป้าย "ประเมินเอง")
+- `Start` / `End` — ไม่บังคับ วันที่ `YYYY-MM-DD` ใช้วาด **Timeline (Gantt)** ในหน้าโครงการ
+  (`End` ต้องไม่มาก่อน `Start`; ใส่คอลัมน์แล้วเว้นว่างบางแถวได้)
+
+```markdown
+| Phase | Weight | Progress | Start | End |
+|---|---:|---:|---|---|
+| Development | 40 | 70 | 2026-11-01 | 2026-11-30 |
+```
 
 ### 3.2 `## Tasks` — checkbox บังคับ
 
@@ -140,6 +152,10 @@ impact: กระทบกำหนด Go-live ของ รพ. นำร่อ
 
 - `- [x]` = เสร็จ, `- [ ]` = ยังไม่เสร็จ (ใช้ได้แค่สองแบบนี้)
 - checkbox นอก `### Phase` ระบบไม่นับ และจะเตือน
+- **โมดูล/ฟีเจอร์** (`####`) แสดงในตาราง "ความคืบหน้ารายฟีเจอร์" ของหน้าโครงการ
+  ระบุสถานะต่อท้ายหัวข้อได้ด้วย ` — ` เช่น `#### F02 Case Manager — AT_RISK`
+  ค่าที่ใช้ได้: `NOT_STARTED` `IN_PROGRESS` `ON_TRACK` `AT_RISK` `BLOCKED` `DONE`
+  ถ้าไม่ระบุ ระบบตั้งให้: เสร็จครบ = `DONE`, ยังไม่เสร็จสักข้อ = `NOT_STARTED`, นอกนั้น = `IN_PROGRESS`
 
 **วิธีคำนวณ**
 
@@ -216,8 +232,33 @@ Risk Marker และ Alert Queue เสร็จ ผ่านทดสอบ 42
 ```
 
 - ต้องได้ `Passed + Failed + Pending = Total`
-- ระบบคำนวณเอง: **อัตราผ่าน** = Passed ÷ (Passed + Failed), **ทดสอบไปแล้ว** = (Passed + Failed) ÷ Total
+- ระบบคำนวณเอง: **อัตราผ่าน (หลัก)** = Passed ÷ Total, **ผ่านจากที่ทดสอบแล้ว** = Passed ÷ (Passed + Failed), **ทดสอบไปแล้ว** = (Passed + Failed) ÷ Total
 - รายการเคสที่ fail สำคัญ เขียนเป็น bullet ต่อใต้ตารางได้ ระบบแสดงตามที่เขียน
+
+### 3.7a `## This Week` / `## Next Week` — checkbox (ไม่บังคับ)
+
+```markdown
+## This Week
+- [x] ปรับปรุง Home Visit Map
+- [ ] พัฒนา Risk Marker และ Heatmap
+
+## Next Week
+- [ ] UAT Risk & Alert Map
+```
+
+ไม่นำไปคำนวณ % รวม — แสดงในหน้าโครงการเท่านั้น
+
+### 3.7b `## Release Readiness` — checkbox (ไม่บังคับ)
+
+```markdown
+## Release Readiness
+- [x] Requirement Complete
+- [x] Development Complete
+- [ ] Security Test
+- [ ] User Manual
+```
+
+ระบบคำนวณ **ความพร้อมก่อน Release %** = จำนวน `[x]` ÷ ทั้งหมด (ไม่นำไปรวมใน % ความคืบหน้า)
 
 ### 3.7 `## Change Log` — ตาราง (ไม่บังคับ)
 
@@ -248,7 +289,8 @@ Risk Marker และ Alert Queue เสร็จ ผ่านทดสอบ 42
 
 - ไม่มี front matter หรือขาดช่องที่บังคับ
 - `format` ไม่ใช่ `bms-progress/1`
-- ค่า enum ไม่ตรง (`status`, `risk`, `Impact`, `Status`)
+- ค่า enum ไม่ตรง (`status`, `risk`, `Impact`, `Status`, สถานะท้ายหัวข้อโมดูล)
+- `Start`/`End` ใน Phases ไม่ใช่วันที่ หรือ `End` มาก่อน `Start`
 - วันที่ไม่ใช่รูปแบบ `YYYY-MM-DD` หรือ `due_date` มาก่อน `start_date`
 - `department` ไม่มีในระบบ
 - ไม่มีหัวข้อที่บังคับ (`Phases`, `Tasks`, `Summary`)

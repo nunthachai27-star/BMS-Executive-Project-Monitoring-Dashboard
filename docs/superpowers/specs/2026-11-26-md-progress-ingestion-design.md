@@ -135,6 +135,15 @@ TLS ของ Executive Dashboard กำหนดหน้าจอให้ MD/
 - ส่ง `work_id` ที่ไม่มีสิทธิ์ตาม 5.2.0 → ไม่รับ
 - API token: ผูกกับผู้ใช้ เก็บเป็น hash, แสดงค่าจริงครั้งเดียวตอนสร้าง, เพิกถอนได้
 
+### 5.4.1 ปรับหน้าจอตามภาพอ้างอิงของผู้ใช้ (2026-11-26, ledger R8)
+ผู้ใช้ส่งภาพอ้างอิง 2 ภาพ — Claude ตัดสินใจตามข้อเสนอที่แจ้งผู้ใช้ไว้ (ผู้ใช้ยังไม่ได้ตอบยืนยัน):
+- **หน้าภาพรวม (`/`)** ตามภาพ "HealthFlow Action Tracking": KPI 5 ใบ (ทั้งหมด/เสร็จ/On Track/At Risk/Blocked), ตารางตาม Workstream, Top Action Items, ประเด็นที่ต้องตัดสินใจ, กล่องข้อมูลธุรกิจ (รายได้, การใช้งาน, Home Visit) แสดง "ยังไม่เชื่อมต่อแหล่งข้อมูล"
+- **หน้ารายฝ่าย (`/departments`)** เก็บมุมมองตาม TLS เดิม (KPI 8 ใบ, สรุปรายฝ่าย/ผู้จัดการ)
+- **หน้าโครงการ (`/works/[workId]`)** ตามภาพ "Development Progress": วงแหวน %, Milestone, ฟีเจอร์, This/Next Week, Testing, Issues, Release Readiness, Timeline, Decision, Summary
+- รูปแบบไฟล์เพิ่ม **ช่องที่ไม่บังคับ**: `workstream`, คอลัมน์ `Start`/`End` ใน Phases, สถานะท้ายหัวข้อโมดูล, `## This Week`, `## Next Week`, `## Release Readiness` (ดู PROGRESS-FORMAT)
+- อัตราผ่านทดสอบหลัก = Passed ÷ Total; ปุ่ม "แก้ไข" ในภาพ → **ส่งฉบับใหม่** (ไฟล์ .md ยังเป็นแหล่งความจริง)
+- สถานะ Health ของงาน: Blocked (มี Issue BLOCKED หรือ WAITING_INFO) → At Risk (HIGH/CRITICAL, ล่าช้า, รอตัดสินใจ) → Not Started → On Track; DONE / ยกเลิก แยก
+
 ### 5.5 หน้าจอรุ่นแรก (อิง TLS ข้อ 7, 14, 20.1)
 1. **Executive Dashboard** — Header + filter (สัปดาห์/ฝ่าย/ผู้จัดการ/สถานะ), KPI 8 ใบ, Donut สถานะ, Bar รายฝ่าย, Risk summary, ตาราง Risk/Escalation/Decision, Department Summary, Manager Summary (ไม่มีคะแนน)
 2. **Work Detail** — ข้อมูลงาน, กราฟ % รายสัปดาห์, phase computed vs declared, Summary, Issues, Decisions, Testing, คำเตือนของฉบับล่าสุด, เนื้อหา `.md` ที่ render, รายการทุกฉบับที่ส่ง
