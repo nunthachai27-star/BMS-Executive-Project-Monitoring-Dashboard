@@ -1,0 +1,15 @@
+node_modules
+.next
+.env
+.env.*
+!.env.example
+.git
+.superpowers
+.thumbnail
+screenshots
+uploads
+coverage
+test-results
+playwright-report
+*.tsbuildinfo
+public/templates

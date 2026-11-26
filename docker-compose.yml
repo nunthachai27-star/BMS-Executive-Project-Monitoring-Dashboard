@@ -1,0 +1,40 @@
+# Usage:  cp .env.example .env  (set AUTH_SECRET, ADMIN_*)  then  docker compose up --build -d
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: bmsprog
+      POSTGRES_PASSWORD: bmsprog
+      POSTGRES_DB: bmsprog
+    ports:
+      # loopback only — the app reaches the db over the compose network
+      - "127.0.0.1:5435:5432"
+    volumes:
+      - bmsprog-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bmsprog -d bmsprog"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  app:
+    build: .
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://bmsprog:bmsprog@db:5432/bmsprog?schema=public
+      NODE_ENV: production
+      PORT: "3000"
+      AUTH_SECRET: ${AUTH_SECRET:-}
+      AUTH_TRUST_HOST: "true"
+      AUTH_URL: ${AUTH_URL:-http://localhost:3100}
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+    ports:
+      - "${APP_PORT:-3100}:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  bmsprog-db:
