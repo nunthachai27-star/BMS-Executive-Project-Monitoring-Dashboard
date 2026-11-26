@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import "./globals.css";
 
 export const metadata = { title: "BMS Executive Project Monitoring Dashboard" };
 
@@ -13,7 +14,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap"
         />
       </head>
-      <body style={{ margin: 0, fontFamily: "Sarabun, sans-serif" }}>{children}</body>
+      <body>{children}</body>
     </html>
   );
 }

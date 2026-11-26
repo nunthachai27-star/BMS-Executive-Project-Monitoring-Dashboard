@@ -1,0 +1,55 @@
+/* Minimal shell styling. Intentionally simple so a later task can restyle it. */
+:root {
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --text: #1f2937;
+  --muted: #6b7280;
+  --border: #e5e7eb;
+  --primary: #1d4ed8;
+  --danger: #b91c1c;
+  --ok: #15803d;
+}
+
+body {
+  margin: 0;
+  font-family: Sarabun, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 0 24px;
+  height: 52px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+.topbar .brand { font-weight: 700; margin-right: 8px; }
+.topbar nav { display: flex; gap: 16px; flex: 1; flex-wrap: wrap; }
+.topbar a, .topbar button.linklike { color: var(--text); text-decoration: none; }
+.topbar a:hover, .topbar button.linklike:hover { color: var(--primary); }
+.topbar button.linklike { background: none; border: 0; padding: 0; font: inherit; cursor: pointer; }
+.topbar .who { color: var(--muted); font-size: 14px; }
+
+.page { max-width: 1100px; margin: 0 auto; padding: 24px; }
+.page h1 { margin-top: 0; font-size: 24px; }
+.page h2 { font-size: 18px; margin: 28px 0 8px; }
+
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 16px; }
+.table { width: 100%; border-collapse: collapse; background: var(--surface); }
+.table th, .table td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); font-size: 14px; }
+.table th { color: var(--muted); font-weight: 600; }
+
+.form-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; margin: 8px 0; }
+.form-row label { display: grid; gap: 2px; font-size: 13px; color: var(--muted); }
+.form-row input, .form-row select, .table select, .table input { padding: 6px 8px; font: inherit; border: 1px solid var(--border); border-radius: 6px; }
+.btn { padding: 6px 12px; font: inherit; border: 1px solid var(--primary); background: var(--primary); color: #fff; border-radius: 6px; cursor: pointer; }
+.btn.secondary { background: var(--surface); color: var(--primary); }
+.btn.danger { background: var(--surface); color: var(--danger); border-color: var(--danger); }
+.msg-error { color: var(--danger); }
+.msg-ok { color: var(--ok); }
+.muted { color: var(--muted); }
+.code { background: #111827; color: #e5e7eb; padding: 12px; border-radius: 6px; overflow-x: auto; font-size: 13px; white-space: pre; }
+.tabs { display: flex; gap: 8px; margin-bottom: 16px; }
